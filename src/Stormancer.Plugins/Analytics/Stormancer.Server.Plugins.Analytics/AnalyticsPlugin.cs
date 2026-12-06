@@ -32,6 +32,7 @@ using Stormancer.Server.Plugins.ServiceLocator;
 using Stormancer.Server.Components;
 using System.Collections.Generic;
 using Stormancer.Server.Plugins.Database;
+using Stormancer.Server.Plugins.Users;
 
 namespace Stormancer.Server.Plugins.Analytics
 {
@@ -42,12 +43,12 @@ namespace Stormancer.Server.Plugins.Analytics
 
         public void Build(HostPluginBuildContext ctx)
         {
-            ctx.ConfigureHostDependencies( builder =>
+            ctx.ConfigureHostDependencies(builder =>
             {
-                builder.Register(static r=>new AnalyticsController(r.Resolve<IAnalyticsService>(),r.Resolve<ILogger>(),r.ResolveAll<IAnalyticsEventHandler>())).InstancePerRequest();
-                builder.Register(static r=>new AnalyticsService(r.Resolve<IEnvironment>(),r.Resolve<Lazy<IEnumerable<IAnalyticsOutput>>>())).As<IAnalyticsService>().SingleInstance();
-                builder.Register(static r=>new ApiAnalyticsEventHandler(r.Resolve<IAnalyticsService>(),r.Resolve<ConfigurationMonitor<InstrumentationConfig>>())).As<IApiHandler>().SingleInstance();
-                builder.Register(static r=> LocatorProvider.Instance).As<IServiceLocatorProvider>();
+                builder.Register(static r => new AnalyticsController(r.Resolve<IAnalyticsService>(), r.Resolve<ILogger>(), r.Resolve<IUserSessions>(), r.ResolveAll<IAnalyticsEventHandler>())).InstancePerRequest();
+                builder.Register(static r => new AnalyticsService(r.Resolve<IEnvironment>(), r.Resolve<Lazy<IEnumerable<IAnalyticsOutput>>>())).As<IAnalyticsService>().SingleInstance();
+                builder.Register(static r => new ApiAnalyticsEventHandler(r.Resolve<IAnalyticsService>(), r.Resolve<ConfigurationMonitor<InstrumentationConfig>>())).As<IApiHandler>().SingleInstance();
+                builder.Register(static r => LocatorProvider.Instance).As<IServiceLocatorProvider>();
                 builder.Register(static r => new ConfigurationMonitor<InstrumentationConfig>(r.Resolve<IConfiguration>())).AsSelf().As<IConfigurationChangedEventHandler>().SingleInstance();
             });
 

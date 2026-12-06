@@ -28,7 +28,7 @@ namespace Stormancer.Server.Plugins.Analytics
         /// <summary>
         /// Gets or sets the json data of the document.
         /// </summary>
-        public JsonElement Content { get; set; } = default!;
+        public JsonObject Content { get; set; } = default!;
 
         /// <summary>
         /// Gets or sets the deployment id that produced the document.

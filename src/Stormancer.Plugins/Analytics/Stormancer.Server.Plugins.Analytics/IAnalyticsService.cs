@@ -42,7 +42,15 @@ namespace Stormancer.Server.Plugins.Analytics
         /// <param name="type"></param>
         /// <param name="category"></param>
         /// <param name="document"></param>
-        void Push(string type,string category, JsonElement document);
+        void Push(string type,string category, JsonObject document);
+
+        /// <summary>
+        /// Pushes a document in the analytics system.
+        /// </summary>
+        /// <param name="type"></param>
+        /// <param name="category"></param>
+        /// <param name="document"></param>
+        void Push(string type, string category, JsonElement document);
 
         /// <summary>
         /// Pushes a document in the analytics system.

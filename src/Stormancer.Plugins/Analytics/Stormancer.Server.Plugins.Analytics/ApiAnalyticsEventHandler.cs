@@ -31,6 +31,7 @@ using System;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 
 namespace Stormancer.Server.Plugins.Analytics
@@ -125,7 +126,7 @@ namespace Stormancer.Server.Plugins.Analytics
                 {
                     var start = watch.ElapsedMilliseconds;
                     await next(ctx);
-                    analytics.Push("api", "rpc.cs", JsonSerializer.SerializeToElement(new
+                    analytics.Push("api", "rpc.cs", (JsonObject)JsonSerializer.SerializeToNode(new
                     {
                         type = "RPC",
                         scope = "ClientServer",
@@ -133,7 +134,7 @@ namespace Stormancer.Server.Plugins.Analytics
                         route = ctx.Route,
                         duration = watch.ElapsedMilliseconds - start,
                         SessionId = ctx.Context.RemotePeer.SessionId.ToString()
-                    }));
+                    })!);
                 }
                 return RunThenNext(_watch, _analytics, next, ctx);
             }
@@ -153,7 +154,7 @@ namespace Stormancer.Server.Plugins.Analytics
                 {
                     var start = watch.ElapsedMilliseconds;
                     await next(ctx);
-                    analytics.Push("api", "rpc.s2s", JsonSerializer.SerializeToElement(new
+                    analytics.Push("api", "rpc.s2s", (JsonObject)JsonSerializer.SerializeToNode(new
                     {
                         type = "RPC",
                         scope = "S2S",
@@ -161,7 +162,7 @@ namespace Stormancer.Server.Plugins.Analytics
                         route = ctx.Route,
                         duration = watch.ElapsedMilliseconds - start,
                         SessionId = ctx.Context.RemotePeer.SceneId
-                    }));
+                    })!);
                 }
                 return RunThenNext(_watch, _analytics, next, ctx);
             }
@@ -179,7 +180,7 @@ namespace Stormancer.Server.Plugins.Analytics
                 {
                     var start = watch.ElapsedMilliseconds;
                     await next(ctx);
-                    analytics.Push("api", "ff.s2s", JsonSerializer.SerializeToElement(new
+                    analytics.Push("api", "ff.s2s", (JsonObject)JsonSerializer.SerializeToNode(new
                     {
                         type = "FireForget",
                         scope = "S2S",
@@ -187,7 +188,7 @@ namespace Stormancer.Server.Plugins.Analytics
                         route = ctx.Route,
                         duration = watch.ElapsedMilliseconds - start,
                         SessionId = ctx.Context.Connection.SceneId
-                    }));
+                    })!);
                 }
                 return RunThenNext(_watch, _analytics, next, ctx);
             }
@@ -205,7 +206,7 @@ namespace Stormancer.Server.Plugins.Analytics
                 {
                     var start = watch.ElapsedMilliseconds;
                     await next(ctx);
-                    analytics.Push("api", "ff.cs", JsonSerializer.SerializeToElement(new
+                    analytics.Push("api", "ff.cs", (JsonObject)JsonSerializer.SerializeToNode(new
                     {
                         type = "FireForget",
                         scope = "ClientServer",
@@ -213,7 +214,7 @@ namespace Stormancer.Server.Plugins.Analytics
                         route = ctx.Route,
                         duration = watch.ElapsedMilliseconds - start,
                         SessionId = ctx.Context.Connection.SessionId.ToString()
-                    }));
+                    })!);
                 }
                 return RunThenNext(_watch, _analytics, next, ctx);
             }
@@ -227,11 +228,13 @@ namespace Stormancer.Server.Plugins.Analytics
         {
             if(_config.Value.EnableSceneEventsInstrumentation)
             {
-                _analytics.Push("api", "scene", JsonSerializer.SerializeToElement(new
+                _analytics.Push("api", "scene", (JsonObject)JsonSerializer.SerializeToNode(new
                 {
                     type = "scene.connect",
-                    
-                }));
+                    sceneId = client.SceneId,
+                    sessionId = client.SessionId.ToString()
+
+                })!);
             }
             return Task.CompletedTask;
         }
@@ -240,10 +243,12 @@ namespace Stormancer.Server.Plugins.Analytics
         {
             if (_config.Value.EnableSceneEventsInstrumentation)
             {
-                _analytics.Push("api", "ff.cs", JsonSerializer.SerializeToElement(new
+                _analytics.Push("api", "ff.cs", (JsonObject)JsonSerializer.SerializeToNode(new
                 {
                     type = "scene.disconnect",
-                }));
+                    sceneId = client.SceneId,
+                    sessionId = client.SessionId.ToString()
+                })!);
             }
             return Task.CompletedTask;
         }
@@ -255,15 +260,16 @@ namespace Stormancer.Server.Plugins.Analytics
             {
                 var start = _watch.ElapsedMilliseconds;
                 await next(ctx);
-                _analytics.Push("api", "ff.req", JsonSerializer.SerializeToElement(new
+                _analytics.Push("api", "ff.req", (JsonObject)JsonSerializer.SerializeToNode(new
                 {
                     type = "Request",
                     scope = "S2S",
                     inputSize = -1,
                     route = ctx.Route,
+                    
                     duration = _watch.ElapsedMilliseconds - start,
                     SessionId = ctx.Context.Origin
-                }));
+                })!);
 
             }
             else

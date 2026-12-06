@@ -38,12 +38,12 @@ namespace Stormancer.Server.Plugins.Analytics
 {
     class AnalyticsService : IAnalyticsService
     {
-       
+
         private readonly ConcurrentDictionary<string, ConcurrentQueue<AnalyticsDocument>> _documents = new ConcurrentDictionary<string, ConcurrentQueue<AnalyticsDocument>>();
         private readonly IEnvironment _environment;
 
-        
-     
+
+
         private readonly Lazy<IEnumerable<IAnalyticsOutput>> outputs;
 
         public AnalyticsService(
@@ -52,10 +52,10 @@ namespace Stormancer.Server.Plugins.Analytics
         {
             _environment = environment;
             this.outputs = outputs;
-          
+
         }
-        
-       
+
+
 
         /// <summary>
         /// Get week number.
@@ -69,7 +69,7 @@ namespace Stormancer.Server.Plugins.Analytics
 
         public async Task Flush()
         {
-          
+
             var tasks = new List<Task>();
             foreach (var kvp in _documents)
             {
@@ -87,16 +87,16 @@ namespace Stormancer.Server.Plugins.Analytics
                     doc.IsDeploymentActive = _environment.IsActive;
                     documents.Add(doc);
                 }
-                foreach(var output in outputs.Value)
+                foreach (var output in outputs.Value)
                 {
                     tasks.Add(output.Flush(dataType, documents));
-                }   
+                }
             }
 
             await Task.WhenAll(tasks);
 
         }
-        
+
         /// <summary>
         /// Push data in memory
         /// </summary>        
@@ -114,9 +114,27 @@ namespace Stormancer.Server.Plugins.Analytics
         /// <param name="group">Index type where the data will be store</param>
         /// <param name="category">category of analytics document, for search purpose</param>
         /// <param name="content">Json object to store</param>
-        public void Push(string group,string category, JsonElement content)
+        public void Push(string group, string category, JsonObject content)
         {
-            AnalyticsDocument document = new AnalyticsDocument { Content = content, Type = group, Category = category };
+            AnalyticsDocument document = new AnalyticsDocument
+            {
+                Content = content,
+                Type = group,
+                Category = category
+            };
+
+            Push(document);
+        }
+
+        public void Push(string group, string category, JsonElement content)
+        {
+            AnalyticsDocument document = new AnalyticsDocument
+            {
+                Content = (JsonObject)JsonSerializer.SerializeToNode(content)!,
+                Type = group,
+                Category = category
+            };
+
             Push(document);
         }
     }
