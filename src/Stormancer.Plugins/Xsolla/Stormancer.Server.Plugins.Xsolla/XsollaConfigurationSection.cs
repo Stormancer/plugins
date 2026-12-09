@@ -51,6 +51,6 @@ namespace Stormancer.Server.Plugins.Xsolla
         /// <summary>
         /// Names of the Xsolla groups for which we allow connection to this application.
         /// </summary>
-        public List<string> AllowedGroups { get; set; } = [];>
+        public List<string> AllowedGroups { get; set; } = [];
     }
 }
