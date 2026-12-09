@@ -14,3 +14,4 @@ Unreleased
 Added
 *****
 - Added an authentication handler to check if a player is already registered in the xsolla account linked to the app, and return a jwt auth token to the client.
+- Added a configuration option to only allow Xsolla user from specific groups to enter the application.

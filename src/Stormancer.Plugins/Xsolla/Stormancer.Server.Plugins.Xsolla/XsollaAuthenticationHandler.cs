@@ -60,6 +60,24 @@ namespace Stormancer.Server.Plugins.Xsolla
             {
                 if (xsollaId != userId)
                 {
+                    List<XsollaGroup> groups = [];
+                    var xsollaUserId = new XsollaUserId(xsollaId);
+                    try
+                    {
+                        groups = await _xsolla.GetUserGroups(xsollaUserId);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Log(LogLevel.Error, "xsolla", $"Failed to get user groups for user {xsollaUserId.Value}", ex);
+                    }
+
+                    if (_configuration.Value.AllowedGroups.Count > 0 && groups.All(g => !_configuration.Value.AllowedGroups.Contains(g.Name)))
+                    {
+                        ctx.Result.Success = false;
+                        ctx.Result.ReasonMsg = "xsolla.user_not_in_allowed_groups";
+                        return;
+                    }
+
                     var jwt = await _xsolla.AuthByCustomId(xsollaId);
                     if (jwt != null)
                     {
@@ -84,18 +102,25 @@ namespace Stormancer.Server.Plugins.Xsolla
                     var previousUser = await _users.GetUserByIdentity(XsollaProvider, xsollaUser.Id);
                     var xsollaUserId = new XsollaUserId(xsollaUser.Id);
 
+                    List<XsollaGroup> groups = [];
+                    try
+                    {
+                        groups = await _xsolla.GetUserGroups(xsollaUserId);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Log(LogLevel.Error, "xsolla", $"Failed to get user groups for user {xsollaUserId.Value}", ex);
+                    }
+
+                    if (_configuration.Value.AllowedGroups.Count > 0 && groups.All(g => !_configuration.Value.AllowedGroups.Contains(g.Name)))
+                    {
+                        ctx.Result.Success = false;
+                        ctx.Result.ReasonMsg = "xsolla.user_not_in_allowed_groups";
+                        return;
+                    }
+
                     if (previousUser != null && previousUser.Id != userId)
                     {
-                        List<XsollaGroup> groups = [];
-                        try
-                        {
-                            groups = await _xsolla.GetUserGroups(xsollaUserId);
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.Log(LogLevel.Error, "xsolla", $"Failed to get user groups for user {xsollaUserId.Value}", ex);
-                        }
-
                         if (groups.All(g => !_configuration.Value.AllowMultipleLinkingFor.Contains(g.Name)))
                         {
                             ctx.Result.Success = false;

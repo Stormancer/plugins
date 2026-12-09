@@ -47,5 +47,10 @@ namespace Stormancer.Server.Plugins.Xsolla
         /// Names of the Xsolla groups for which we allow linking multiple stormancer accounts
         /// </summary>
         public List<string> AllowMultipleLinkingFor { get; set; } = ["developer"];
+
+        /// <summary>
+        /// Names of the Xsolla groups for which we allow connection to this application.
+        /// </summary>
+        public List<string> AllowedGroups { get; set; } = [];>
     }
 }
