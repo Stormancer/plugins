@@ -15,6 +15,11 @@ Added
 *****
 - Added Get batch profiles in web API.
 - Added user identities to user default profile part.
+
+Fixed
+*****
+- Fixed a NullReferenceException when a profile is asked for a non-existing user in the ProfilesAdminController
+
 4.1.2.4
 ----------
 Changed
