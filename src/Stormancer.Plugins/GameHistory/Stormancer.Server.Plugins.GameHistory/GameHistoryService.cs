@@ -24,7 +24,9 @@ using Nest;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Stormancer.Server.Plugins.Database;
+using Stormancer.Server.Plugins.GameSession;
 using Stormancer.Server.Plugins.Users;
+using Stormancer.Server.Plugins.Users.Trust;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -34,30 +36,117 @@ using System.Threading.Tasks;
 
 namespace Stormancer.Server.Plugins.GameHistory
 {
-    class GameHistoryService
+    /// <summary>
+    /// A participant in a game.
+    /// </summary>
+    public class GameParticipant
     {
-      
+        public required Session Session { get; init; }
+        public required JsonDocument CustomData { get; init; }
+    }
+
+    /// <summary>
+    /// Provides services to interact with the game history.
+    /// </summary>
+    public class GameHistoryService
+    {
+
+        /// <summary>
+        /// Creates a new <see cref="GameHistoryService"/>.
+        /// </summary>
+        /// <param name="gameSession"></param>
+        /// <param name="trust"></param>
+        /// <param name="storage"></param>
         public GameHistoryService(
-            GameHistoryStorage storage)
+            IGameSessionService gameSession,
+            ITrustService trust,
+            IGameHistoryStorage storage)
         {
-           
+            _gameSession = gameSession;
+            _trust = trust;
             _storage = storage;
         }
 
-        private readonly GameHistoryStorage _storage;
+        private readonly IGameSessionService _gameSession;
+        private readonly ITrustService _trust;
+        private readonly IGameHistoryStorage _storage;
 
-        public Task AddToHistoryAsync(Guid uid, IEnumerable<UserRecord> participants, JsonDocument customData,DateTime startTimeUtc, DateTime endTimeUtc)
+        public Guid GetCurrentGameHistoryId()
         {
-            return _storage.AddHistoryRecordAsync(new GameHistoryRecord { Id = uid, CustomData = customData, Participants = participants.ToList(), CreatedOn = startTimeUtc, CompletedOn = endTimeUtc  });
+            if (Guid.TryParse(_gameSession.GameSessionId, out var guid))
+            {
+                return guid;
+            }
+            else
+            {
+                throw new InvalidOperationException("Failed to get game history entry id.");
+            }
+        }
+        public async Task<GameHistoryRecord> CreateGameHistoryRecord(JsonDocument customData, DateTime startTimeUtc)
+        {
+            var guid = GetCurrentGameHistoryId();
+
+                var record = new GameHistoryRecord
+                {
+                    Id = guid,
+                    CustomData = customData,
+                    Template = _gameSession.Scene.Template,
+                    Settings = _gameSession.GetSettings().ToDictionary(),
+                    CreatedOn = startTimeUtc,
+                };
+                await _storage.AddHistoryRecordAsync(record);
+                return record;
+          
+        }
+
+        public async Task UpdateParticipants(IEnumerable<GameParticipant> participants)
+        {
+            var gameId = GetCurrentGameHistoryId();
+
+            var record = await GetGameHistory(gameId);
+            if (record == null)
+            {
+                throw new InvalidOperationException($"Game history record '{gameId}' does not found.");
+            }
+            foreach (var participant in participants)
+            {
+                if (participant.Session.User != null)
+                {
+                    var userId = Guid.Parse(participant.Session.User.Id);
+                    var current = record.Participants.FirstOrDefault(record => record.UserRecordId == userId);
+
+                    if (current == null)
+                    {
+                        current = new UserGameHistoryRecord { GameHistoryRecordId = gameId, UserRecordId = userId, TrustLevel = await _trust.GetTrustLevel(participant.Session), CustomData = participant.CustomData };
+                        record.Participants.Add(current);
+                    }
+                    else
+                    {
+                        current.CustomData = participant.CustomData;
+                    }
+
+
+                }
+            }
+
+            await _storage.UpdateGameHistoryRecordAsync(record);
+
         }
 
         public Task<GameHistoryRecord?> GetGameHistory(Guid gameId)
         {
             return _storage.GetGameHistoryAsync(gameId);
-           
+
         }
 
-        public Task<IEnumerable<GameHistoryRecord>> GetPlayerHistoryAsync(string playerId,int skip, int count)
+        public Task<GameHistoryRecord?> GetCurrentGameHistoryRecord()
+        {
+            var gameId = GetCurrentGameHistoryId();
+            return _storage.GetGameHistoryAsync(gameId);
+
+        }
+
+        public Task<IEnumerable<GameHistoryRecord>> GetPlayerHistoryAsync(string playerId, int skip, int count)
         {
             return _storage.GetLatestHistoryRecordAsync(Guid.Parse(playerId), skip, count);
         }

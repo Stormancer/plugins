@@ -20,12 +20,17 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using Org.BouncyCastle.Crypto.Modes;
+using Stormancer.Cluster;
 using Stormancer.Core;
 using Stormancer.Diagnostics;
 using Stormancer.Plugins;
 using Stormancer.Server.Plugins.AdminApi;
 using Stormancer.Server.Plugins.Database.EntityFrameworkCore;
 using Stormancer.Server.Plugins.GameSession;
+using Stormancer.Server.Plugins.Users;
+using Stormancer.Server.Plugins.Users.Trust;
+using System.Reflection;
 
 namespace Stormancer.Server.Plugins.GameHistory
 {
@@ -33,14 +38,28 @@ namespace Stormancer.Server.Plugins.GameHistory
     {
         public void Build(HostPluginBuildContext ctx)
         {
-            ctx.HostDependenciesRegistration += (IDependencyBuilder builder) =>
+            ctx.ConfigureHostDependencies((IDependencyBuilder builder) =>
             {
-                builder.Register(static r=>new GameHistoryService(r.Resolve<GameHistoryStorage>()));
-                builder.Register(static r=> new GameHistoryStorage(r.Resolve<DbContextAccessor>()));
-                builder.Register(static r=> new GameHistoryGameSessionEventHandler(r.Resolve<GameHistoryService>(),r.Resolve<DbContextAccessor>(),r.Resolve<ISceneHost>(),r.Resolve<ILogger>())).As<IGameSessionEventHandler>().InstancePerRequest();
-                builder.Register<GameHistoryDbModelBuilder>(static r=> new GameHistoryDbModelBuilder()).As<IDbModelBuilder>();
+                builder.Register(static r => new GameHistoryUpdateController(r.Resolve<GameHistoryService>(), r.Resolve<IUserSessions>(), r.Resolve<IGameSessionService>())).InstancePerRequest();
+                builder.Register(static r => new GameHistoryService(r.Resolve<IGameSessionService>(), r.Resolve<ITrustService>(), r.Resolve<GameHistoryStorage>())).As<IGameHistoryStorage>().InstancePerRequest();
+                builder.Register(static r => new GameHistoryStorage(r.Resolve<DbContextAccessor>()));
+                builder.Register(static r => new GameHistoryGameSessionEventHandler(r.Resolve<GameHistoryService>(), r.Resolve<DbContextAccessor>(), r.Resolve<ISceneHost>(), r.Resolve<ILogger>())).As<IGameSessionEventHandler>().InstancePerRequest();
+                builder.Register(static r => new GameHistoryDbModelBuilder()).As<IDbModelBuilder>();
                 builder.Register(static r => new AdminWebApiConfig()).As<IAdminWebApiConfig>().SingleInstance();
                 builder.Register(static r => new GameHistoryAdminController(r.Resolve<DbContextAccessor>())).InstancePerRequest();
+            });
+
+            ctx.SceneCreated += (ISceneHost scene) =>
+            {
+                if (scene.TemplateMetadata.ContainsKey(GameSessionConstants.METADATA_KEY))
+                {
+                    scene.TemplateMetadata.Add(GameHistoryConstants.GAMESESSION_HISTORY_METADATA, Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "1.0.0.0");
+                }
+
+                if (scene.TemplateMetadata.ContainsKey(GameHistoryConstants.GAMESESSION_HISTORY_METADATA))
+                {
+                    scene.AddController<GameHistoryUpdateController>();
+                }
             };
         }
     }

@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Stormancer.Server.Plugins.Database.EntityFrameworkCore;
 using Stormancer.Server.Plugins.Users;
+using Stormancer.Server.Plugins.Users.Trust;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -20,12 +21,23 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// <summary>
         /// Gets or sets the id of the user associated with the relation.
         /// </summary>
-        public Guid UserRecordId { get; set; }
+        public required Guid UserRecordId { get; set; }
 
         /// <summary>
         /// Gets or sets the id of the game associated with the relation.
         /// </summary>
-        public Guid GameHistoryRecordId { get; set; }
+        public required Guid GameHistoryRecordId { get; set; }
+
+        /// <summary>
+        /// Gets or sets custom data associated with the game.
+        /// </summary>
+        [Column(TypeName = "jsonb")]
+        public required JsonDocument CustomData { get; set; }
+
+        /// <summary>
+        /// Gets or sets the type of trust relationship the user has with the game session:
+        /// </summary>
+        public required TrustLevel TrustLevel { get; set; }
     }
 
     /// <summary>
@@ -40,9 +52,19 @@ namespace Stormancer.Server.Plugins.GameHistory
         public Guid Id { get; set; }
 
         /// <summary>
+        /// Template of the game session.
+        /// </summary>
+        public required string Template { get; set; }
+
+        /// <summary>
+        /// Settings of the game session.
+        /// </summary>
+        public Dictionary<string, string> Settings { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>
         /// Gets or sets the participants to the game.
         /// </summary>
-        public List<UserRecord> Participants { get; set; } = new();
+        public List<UserGameHistoryRecord> Participants { get; set; } = new();
 
         /// <summary>
         /// Gets or sets the date the game was created, UTC.
@@ -52,7 +74,7 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// <summary>
         /// Gets or sets the date the game was completed, UTC.
         /// </summary>
-        public DateTime CompletedOn { get; set; } = DateTime.UtcNow;
+        public DateTime? CompletedOn { get; set; }
 
         /// <summary>
         /// Gets or sets custom data associated with the game.
@@ -68,7 +90,26 @@ namespace Stormancer.Server.Plugins.GameHistory
 
     }
 
-    internal class GameHistoryStorage
+    /// <summary>
+    /// Provides an abstraction to store Game history related data.
+    /// </summary>
+    public interface IGameHistoryStorage
+    {
+        /// <summary>
+        /// Adds a record to the game history.
+        /// </summary>
+        /// <param name="record"></param>
+        /// <returns></returns>
+        Task AddHistoryRecordAsync(GameHistoryRecord record);
+
+
+        Task<IEnumerable<GameHistoryRecord>> GetLatestHistoryRecordAsync(Guid participantId, int skip = 0, int limit = 20);
+        Task<GameHistoryRecord?> GetGameHistoryAsync(Guid gameId);
+
+        Task UpdateGameHistoryRecordAsync(GameHistoryRecord historyRecord);
+    }
+
+    internal class GameHistoryStorage : IGameHistoryStorage
     {
         private readonly DbContextAccessor _dbContextAccessor;
 
@@ -90,7 +131,7 @@ namespace Stormancer.Server.Plugins.GameHistory
             var ctx = await _dbContextAccessor.GetDbContextAsync();
             return await ctx.Set<GameHistoryRecord>()
                 .Include(r => r.Participants)
-                .Where(r => r.Participants.Any(p => p.Id == participantId))
+                .Where(r => r.Participants.Any(p => p.UserRecordId == participantId))
                 .Take(limit)
                 .Skip(skip)
                 .OrderByDescending(r=>r.CreatedOn)
@@ -110,21 +151,15 @@ namespace Stormancer.Server.Plugins.GameHistory
             ctx.Set<GameHistoryRecord>().Update(historyRecord);
             await ctx.SaveChangesAsync();
         }
-
-
     }
 
     internal class GameHistoryDbModelBuilder : IDbModelBuilder
     {
         public void OnModelCreating(ModelBuilder modelBuilder, string contextId, Dictionary<string, object> customData)
         {
-            
-            modelBuilder.Entity<GameHistoryRecord>()
-                .HasMany(r=>r.Participants)
-                .WithMany()
-                .UsingEntity< UserGameHistoryRecord>(
-                l=>l.HasOne<UserRecord>().WithMany().HasForeignKey(e=>e.UserRecordId),
-                r=>r.HasOne<GameHistoryRecord>().WithMany().HasForeignKey(e=>e.GameHistoryRecordId));
+
+            modelBuilder.Entity<GameHistoryRecord>();
+            modelBuilder.Entity<UserGameHistoryRecord>();
         }
     }
 }
