@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.OData.Routing.Controllers;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json.Linq;
 using Stormancer.Server.Plugins.Database.EntityFrameworkCore;
+using Stormancer.Server.Plugins.Users.Trust;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -41,9 +42,9 @@ namespace Stormancer.Server.Plugins.GameHistory
             var result = (IQueryable<GameHistoryRecord>)(options.ApplyTo(dbContext.Set<GameHistoryRecord>().Include(r => r.Participants)));
             return Ok((await result.ToListAsync()).Select(r => new GameHistoryItem
             {
-                Participants = r.Participants.Select(p => p.Id),
+                Participants = r.Participants.Select(p => new GameHistoryParticipant { CustomData = p.CustomData.RootElement, TrustLevel = p.TrustLevel, UserId = p.UserRecordId }),
                 CompletedOn = r.CompletedOn,
-                CustomData = JToken.Parse(JsonSerializer.Serialize(r.CustomData)),
+                CustomData = r.CustomData.RootElement,
                 CreatedOn = r.CreatedOn,
                 Id = r.Id
             }));
@@ -56,21 +57,28 @@ namespace Stormancer.Server.Plugins.GameHistory
             var r = await dbContext.Set<GameHistoryRecord>().FindAsync(id);
             return Ok(new GameHistoryItem
             {
-                Participants = r.Participants.Select(p => p.Id),
+                Participants = r.Participants.Select(p => new GameHistoryParticipant { CustomData = p.CustomData.RootElement, TrustLevel = p.TrustLevel, UserId = p.UserRecordId }),
                 CompletedOn = r.CompletedOn,
-                CustomData = JToken.Parse(JsonSerializer.Serialize(r.CustomData)),
+                CustomData = r.CustomData.RootElement,
                 CreatedOn = r.CreatedOn,
                 Id = r.Id
             });
         }
     }
 
+    public class GameHistoryParticipant
+    {
+        public required Guid UserId { get; init; }
+        public required TrustLevel TrustLevel { get; init; }
+        public required JsonElement CustomData { get; init; }
+    }
+
     public class GameHistoryItem
     {
-        public required IEnumerable<Guid> Participants { get; init; }
-        public required DateTime CompletedOn { get; init; }
+        public required IEnumerable<GameHistoryParticipant> Participants { get; init; }
+        public required DateTime? CompletedOn { get; init; }
 
-        public required JToken CustomData { get; init; }
+        public required JsonElement CustomData { get; init; }
         public required DateTime CreatedOn { get; init; }
         public required Guid Id { get; init; }
     }

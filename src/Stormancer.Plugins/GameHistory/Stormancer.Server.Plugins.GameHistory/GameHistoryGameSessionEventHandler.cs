@@ -70,6 +70,11 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// Gets the participant being added to the game history.
         /// </summary>
         public UserRecord NewParticipant { get; }
+
+        /// <summary>
+        /// Sets custom data associated 
+        /// </summary>
+        public JsonObject CustomData { get; set; } = new JsonObject();
     }
 
     /// <summary>
@@ -118,8 +123,7 @@ namespace Stormancer.Server.Plugins.GameHistory
         }
         async Task IGameSessionEventHandler.GameSessionStarting(GameSessionStartingContext ctx)
         {
-            if (Guid.TryParse(ctx.Service.GameSessionId, out var guid))
-            {
+            
                 var dbCtx = await _dbAccessor.GetDbContextAsync();
                 var onAddingToHistoryContext = new OnAddingToHistoryContext(ctx.Scene, Enumerable.Empty<UserRecord>());
 
@@ -127,12 +131,10 @@ namespace Stormancer.Server.Plugins.GameHistory
                 var eventHandlers = scope.ResolveAll<IGameHistoryEventHandler>();
                 await eventHandlers.RunEventHandler(h => h.OnAddingToHistory(onAddingToHistoryContext), ex => { _logger.Log(LogLevel.Error, "gameHistory", $"An error occurred while executing {nameof(IGameHistoryEventHandler.OnAddingToHistory)}", ex); });
 
-                await _service.AddToHistoryAsync(
-                    guid,
-                    onAddingToHistoryContext.Participants,
-                    onAddingToHistoryContext.CustomData.Deserialize<JsonDocument>()!,
-                    DateTime.UtcNow, DateTime.MaxValue);
-            }
+                await _service.CreateGameHistoryRecord(
+                     JsonSerializer.SerializeToDocument(onAddingToHistoryContext.CustomData),
+                    DateTime.UtcNow);
+            
         }
 
         async Task IGameSessionEventHandler.OnClientConnected(Stormancer.Server.Plugins.GameSession.ClientConnectedContext ctx)
@@ -151,14 +153,8 @@ namespace Stormancer.Server.Plugins.GameHistory
                     var onAddingToHistoryContext = new OnAddingParticipantToGameContext(_scene, historyRecord, user);
                     await eventHandlers.RunEventHandler(h => h.OnAddingParticipantToGame(onAddingToHistoryContext), ex => { _logger.Log(LogLevel.Error, "gameHistory", $"An error occurred while executing {nameof(IGameHistoryEventHandler.OnAddingToHistory)}", ex); });
 
-                    if (!historyRecord.Participants.Any(u => u.Id == user.Id))
-                    {
-                        historyRecord.Participants.Add(user);
-
-                        await _service.UpdateGameHistoryRecordAsync(historyRecord);
-                    }
+                    await _service.UpdateParticipants([new GameParticipant { Session = ctx.Session, CustomData = JsonSerializer.SerializeToDocument(onAddingToHistoryContext.CustomData) }]);
                 }
-
             }
             else
             {
