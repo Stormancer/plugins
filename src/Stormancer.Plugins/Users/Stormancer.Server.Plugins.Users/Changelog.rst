@@ -16,7 +16,7 @@ Added
 - Added a property IsEnabled to IUserStorage to indicate if the storage is ready to use or not
 - Added OAuth identity provider capabilities.
 - Added Identities to user object.
-- Added `IUserTrustService`. This interface enable plugins to check the level of trust the backend should have toward a client (backend code should not trust a Steam client the same way it does trust, for instance, a console game client or a dedicated server under control of the studio.)
+- Added `IUserTrustService`. This interface enable plugins to check the level of trust the backend should have with a given peer (backend code should not trust a Steam client the same way it does trust, for instance, a console game client or a dedicated server under control of the studio.). Plugins can implement `IUserTrustProvider` to affect the trust level of a peer.
 
 Changed
 *******
