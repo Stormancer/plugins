@@ -41,7 +41,7 @@ namespace Stormancer.Server.Plugins.GameHistory
             ctx.HostDependenciesRegistration += (IDependencyBuilder builder) =>
             {
                 builder.Register(static r => new GameHistoryUpdateController(r.Resolve<GameHistoryService>(), r.Resolve<IUserSessions>(), r.Resolve<IGameSessionService>())).InstancePerRequest();
-                builder.Register(static r => new GameHistoryService(r.Resolve<IGameSessionService>(), r.Resolve<ITrustService>(), r.Resolve<GameHistoryStorage>())).As<IGameHistoryStorage>().InstancePerRequest();
+                builder.Register(static r => new GameHistoryService(r.Resolve<IGameSessionService>(), r.Resolve<IUserTrustService>(), r.Resolve<GameHistoryStorage>())).As<IGameHistoryStorage>().InstancePerRequest();
                 builder.Register(static r => new GameHistoryStorage(r.Resolve<DbContextAccessor>()));
                 builder.Register(static r => new GameHistoryGameSessionEventHandler(r.Resolve<GameHistoryService>(), r.Resolve<DbContextAccessor>(), r.Resolve<ISceneHost>(), r.Resolve<ILogger>())).As<IGameSessionEventHandler>().InstancePerRequest();
                 builder.Register(static r => new GameHistoryDbModelBuilder()).As<IDbModelBuilder>();

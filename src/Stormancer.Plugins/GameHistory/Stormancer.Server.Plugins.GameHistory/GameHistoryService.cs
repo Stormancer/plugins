@@ -32,6 +32,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Stormancer.Server.Plugins.GameHistory
@@ -59,7 +60,7 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// <param name="storage"></param>
         public GameHistoryService(
             IGameSessionService gameSession,
-            ITrustService trust,
+            IUserTrustService trust,
             IGameHistoryStorage storage)
         {
             _gameSession = gameSession;
@@ -68,7 +69,7 @@ namespace Stormancer.Server.Plugins.GameHistory
         }
 
         private readonly IGameSessionService _gameSession;
-        private readonly ITrustService _trust;
+        private readonly IUserTrustService _trust;
         private readonly IGameHistoryStorage _storage;
 
         public Guid GetCurrentGameHistoryId()
@@ -117,7 +118,7 @@ namespace Stormancer.Server.Plugins.GameHistory
 
                     if (current == null)
                     {
-                        current = new UserGameHistoryRecord { GameHistoryRecordId = gameId, UserRecordId = userId, TrustLevel = await _trust.GetTrustLevel(participant.Session), CustomData = participant.CustomData };
+                        current = new UserGameHistoryRecord { GameHistoryRecordId = gameId, UserRecordId = userId, TrustLevel = await _trust.EvaluateTrustLevel(participant.Session, CancellationToken.None), CustomData = participant.CustomData };
                         record.Participants.Add(current);
                     }
                     else
