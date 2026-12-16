@@ -16,6 +16,7 @@ namespace Stormancer.Server.Plugins.GameHistory
     /// <summary>
     /// Join entity between <see cref="GameHistoryRecord"/> and <see cref="UserRecord"/>.
     /// </summary>
+    [PrimaryKey(nameof(UserRecordId), nameof(GameHistoryRecordId))]
     public class UserGameHistoryRecord
     {
         /// <summary>
