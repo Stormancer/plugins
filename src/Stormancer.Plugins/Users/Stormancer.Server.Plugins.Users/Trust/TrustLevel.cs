@@ -14,29 +14,29 @@ namespace Stormancer.Server.Plugins.Users.Trust
         /// <summary>
         /// Peer is not authenticated or authenticated using a low trust system.
         /// </summary>
-        None,
+        None = 0,
 
        
 
         /// <summary>
         /// Peer is authenticated by a platform.
         /// </summary>
-        PlatformAuthenticated,
+        PlatformAuthenticated = 1,
 
         /// <summary>
         /// Peer is running in a protected environment: for instance consoles or with anticheat protection.
         /// </summary>
-        Protected,
+        Protected = 2,
 
         /// <summary>
         /// The peer is running authenticated with a developer account.
         /// </summary>
-        Dev,
+        Dev = 3,
 
         /// <summary>
         /// Peer can be fully trusted, for instance studio managed game servers.
         /// </summary>
-        FullTrust,
+        FullTrust = 4,
 
       
     }

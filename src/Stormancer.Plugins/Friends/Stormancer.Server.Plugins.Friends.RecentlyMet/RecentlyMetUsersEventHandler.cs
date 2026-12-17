@@ -63,7 +63,7 @@ namespace Stormancer.Server.Plugins.Friends.RecentlyMet
             var userId = Guid.Parse(getMetUsersCtx.UserId);
             var ctx = await _dbAccessor.GetDbContextAsync();
 
-            var currentFriends = getMetUsersCtx.Friends.Select(f => f.TryGetIdForPlatform(Users.Constants.PROVIDER_TYPE_STORMANCER, out var id) ? Guid.Parse(id) : default).Where(guid => guid != default).ToList();
+            var currentFriends = getMetUsersCtx.Friends.Select(f => f.TryGetIdForPlatform(Users.Constants.PROVIDER_TYPE_STORMANCER, out var id) ? Guid.Parse(id) : default).Where(guid => guid != default).Cast<Guid?>().ToList();
             currentFriends.Add(userId);
             var query = from historyRecord in ctx.Set<GameHistoryRecord>()
                         join userHistory in ctx.Set<UserGameHistoryRecord>()
@@ -86,7 +86,7 @@ namespace Stormancer.Server.Plugins.Friends.RecentlyMet
             {
                 getMetUsersCtx.Friends.Add(new Friend
                 {
-                    UserIds = new List<Users.PlatformId> { new Users.PlatformId { Platform = Users.Constants.PROVIDER_TYPE_STORMANCER, PlatformUserId = friend.userId.ToString("N") } },
+                    UserIds = new List<Users.PlatformId> { new Users.PlatformId { Platform = Users.Constants.PROVIDER_TYPE_STORMANCER, PlatformUserId = friend.userId.Value.ToString("N") } },
                     Status = new Dictionary<string, FriendConnectionStatus> { [Users.Constants.PROVIDER_TYPE_STORMANCER] = FriendConnectionStatus.Disconnected },
                     Tags = new List<string> { "recentlyMet" }
                 });

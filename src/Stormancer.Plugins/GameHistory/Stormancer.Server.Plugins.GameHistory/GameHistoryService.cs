@@ -87,17 +87,17 @@ namespace Stormancer.Server.Plugins.GameHistory
         {
             var guid = GetCurrentGameHistoryId();
 
-                var record = new GameHistoryRecord
-                {
-                    Id = guid,
-                    CustomData = customData,
-                    Template = _gameSession.Scene.Template,
-                    Settings = _gameSession.GetSettings().ToDictionary(),
-                    CreatedOn = startTimeUtc,
-                };
-                await _storage.AddHistoryRecordAsync(record);
-                return record;
-          
+            var record = new GameHistoryRecord
+            {
+                Id = guid,
+                CustomData = customData,
+                Template = _gameSession.Scene.Template,
+                Settings = _gameSession.GetSettings().ToDictionary(),
+                CreatedOn = startTimeUtc,
+            };
+            await _storage.AddHistoryRecordAsync(record);
+            return record;
+
         }
 
         public async Task UpdateParticipants(IEnumerable<GameParticipant> participants)
@@ -113,7 +113,7 @@ namespace Stormancer.Server.Plugins.GameHistory
             {
                 if (participant.Session.User != null)
                 {
-                    var userId = Guid.Parse(participant.Session.User.Id);
+                    Guid? userId = Guid.TryParse(participant.Session.User.Id, out var guid) ? guid : null;
                     var current = record.Participants.FirstOrDefault(record => record.UserRecordId == userId);
 
                     if (current == null)

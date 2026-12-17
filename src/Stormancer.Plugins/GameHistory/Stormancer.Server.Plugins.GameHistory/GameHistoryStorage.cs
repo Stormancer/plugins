@@ -22,7 +22,13 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// <summary>
         /// Gets or sets the id of the user associated with the relation.
         /// </summary>
-        public required Guid UserRecordId { get; set; }
+        public required Guid? UserRecordId { get; set; }
+
+        /// <summary>
+        /// User record.
+        /// </summary>
+        [ForeignKey(nameof(UserRecordId))]
+        public UserRecord? User { get; set; }
 
         /// <summary>
         /// Gets or sets the id of the game associated with the relation.
