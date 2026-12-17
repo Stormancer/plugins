@@ -77,7 +77,8 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// <summary>
         /// Settings of the game session.
         /// </summary>
-        public Dictionary<string, string> Settings { get; set; } = new Dictionary<string, string>();
+        [Column(TypeName = "jsonb")]
+        public required JsonDocument Settings { get; set; }
 
         /// <summary>
         /// Gets or sets the participants to the game.

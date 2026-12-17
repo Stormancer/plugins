@@ -33,16 +33,26 @@ namespace Stormancer.Server.Plugins.GameHistory
             this._dbContextAccessor = dbContextAccessor;
         }
 
-
+        /// <summary>
+        /// Search through the game histories using ODATA.
+        /// </summary>
+        /// <param name="options"></param>
+        /// <returns></returns>
         [HttpGet("search")]
         public async Task<ActionResult<IEnumerable<GameHistoryRecord>>> Get(ODataQueryOptions<GameHistoryRecord> options)
         {
             var dbContext = await _dbContextAccessor.GetDbContextAsync();
 
+            
             var result = (IQueryable<GameHistoryRecord>)(options.ApplyTo(dbContext.Set<GameHistoryRecord>().Include(r => r.Participants)));
             return Ok((await result.ToListAsync()));
         }
 
+        /// <summary>
+        /// Gets a game history record.
+        /// </summary>
+        /// <param name="id"></param>
+        /// <returns></returns>
         [HttpGet("{id}")]
         public async Task<ActionResult<GameHistoryRecord>> Details(Guid id)
         {

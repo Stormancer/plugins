@@ -92,7 +92,7 @@ namespace Stormancer.Server.Plugins.GameHistory
                 Id = guid,
                 CustomData = customData,
                 Template = _gameSession.Scene.Template,
-                Settings = _gameSession.GetSettings().ToDictionary(),
+                Settings = System.Text.Json.JsonSerializer.SerializeToDocument(_gameSession.GetSettings().ToDictionary()),
                 CreatedOn = startTimeUtc,
             };
             await _storage.AddHistoryRecordAsync(record);
