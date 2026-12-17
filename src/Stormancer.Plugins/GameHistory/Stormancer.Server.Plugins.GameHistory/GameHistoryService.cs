@@ -118,7 +118,14 @@ namespace Stormancer.Server.Plugins.GameHistory
 
                     if (current == null)
                     {
-                        current = new UserGameHistoryRecord { GameHistoryRecordId = gameId, UserRecordId = userId, TrustLevel = await _trust.EvaluateTrustLevel(participant.Session, CancellationToken.None), CustomData = participant.CustomData };
+                        current = new UserGameHistoryRecord
+                        {
+                            GameHistoryRecordId = gameId,
+                            UserRecordId = userId,
+                            TrustLevel = await _trust.EvaluateTrustLevel(participant.Session, CancellationToken.None),
+                            CustomData = participant.CustomData,
+                            PlatformUserId = participant.Session.platformId.ToString()
+                        };
                         record.Participants.Add(current);
                     }
                     else

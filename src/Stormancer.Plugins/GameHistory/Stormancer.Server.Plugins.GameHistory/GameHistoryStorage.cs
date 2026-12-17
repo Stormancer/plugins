@@ -5,6 +5,7 @@ using Stormancer.Server.Plugins.Users;
 using Stormancer.Server.Plugins.Users.Trust;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
@@ -16,9 +17,14 @@ namespace Stormancer.Server.Plugins.GameHistory
     /// <summary>
     /// Join entity between <see cref="GameHistoryRecord"/> and <see cref="UserRecord"/>.
     /// </summary>
-    [PrimaryKey(nameof(UserRecordId), nameof(GameHistoryRecordId))]
+    [PrimaryKey(nameof(Id))]
+    [Index(nameof(UserRecordId),nameof(GameHistoryRecordId))]
     public class UserGameHistoryRecord
     {
+        /// <summary>
+        /// Id of the document.
+        /// </summary>
+        public  Guid Id { get; set; }
         /// <summary>
         /// Gets or sets the id of the user associated with the relation.
         /// </summary>
@@ -45,6 +51,11 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// Gets or sets the type of trust relationship the user has with the game session:
         /// </summary>
         public required TrustLevel TrustLevel { get; set; }
+
+        /// <summary>
+        /// The main user identity.
+        /// </summary>
+        public required string PlatformUserId { get; set; }
     }
 
     /// <summary>
