@@ -42,7 +42,14 @@ namespace Stormancer.Server.Plugins.GameHistory
     /// </summary>
     public class GameParticipant
     {
+        /// <summary>
+        /// The session of the participant.
+        /// </summary>
         public required Session Session { get; init; }
+
+        /// <summary>
+        /// Custom json that should be associated with the participant in the history.
+        /// </summary>
         public required JsonDocument CustomData { get; init; }
     }
 
@@ -72,6 +79,14 @@ namespace Stormancer.Server.Plugins.GameHistory
         private readonly IUserTrustService _trust;
         private readonly IGameHistoryStorage _storage;
 
+        /// <summary>
+        /// Gets the game history record associated with the current gamesession.
+        /// </summary>
+        /// <remarks>
+        /// Must be called from the context of a game session scene.
+        /// </remarks>
+        /// <returns></returns>
+        /// <exception cref="InvalidOperationException"></exception>
         public Guid GetCurrentGameHistoryId()
         {
             if (Guid.TryParse(_gameSession.GameSessionId, out var guid))
@@ -83,6 +98,15 @@ namespace Stormancer.Server.Plugins.GameHistory
                 throw new InvalidOperationException("Failed to get game history entry id.");
             }
         }
+
+        /// <summary>
+        /// Creates a game history record for the current game session.
+        /// </summary>
+        /// <remarks>
+        /// Must be called from the context of a game session scene.
+        /// </remarks>
+        /// <returns></returns>
+        /// <exception cref="InvalidOperationException"></exception>
         public async Task<GameHistoryRecord> CreateGameHistoryRecord(JsonDocument customData, DateTime startTimeUtc)
         {
             var guid = GetCurrentGameHistoryId();
@@ -100,6 +124,15 @@ namespace Stormancer.Server.Plugins.GameHistory
 
         }
 
+        /// <summary>
+        /// Updates the participants in the history record for the current game session.
+        /// </summary>
+        /// <remarks>
+        /// Must be called from the context of a game session scene.
+        /// </remarks>
+        /// <param name="participants"></param>
+        /// <returns></returns>
+        /// <exception cref="InvalidOperationException"></exception>
         public async Task UpdateParticipants(IEnumerable<GameParticipant> participants)
         {
             var gameId = GetCurrentGameHistoryId();
@@ -141,12 +174,21 @@ namespace Stormancer.Server.Plugins.GameHistory
 
         }
 
+        /// <summary>
+        /// Gets a game history record by its game session id.
+        /// </summary>
+        /// <param name="gameId"></param>
+        /// <returns></returns>
         public Task<GameHistoryRecord?> GetGameHistory(Guid gameId)
         {
             return _storage.GetGameHistoryAsync(gameId);
 
         }
 
+        /// <summary>
+        /// Gets the game history record of the current game session.
+        /// </summary>
+        /// <returns></returns>
         public Task<GameHistoryRecord?> GetCurrentGameHistoryRecord()
         {
             var gameId = GetCurrentGameHistoryId();
@@ -154,11 +196,11 @@ namespace Stormancer.Server.Plugins.GameHistory
 
         }
 
-        public Task<IEnumerable<GameHistoryRecord>> GetPlayerHistoryAsync(string playerId, int skip, int count)
-        {
-            return _storage.GetLatestHistoryRecordAsync(Guid.Parse(playerId), skip, count);
-        }
-
+        /// <summary>
+        /// Updates the game history record.
+        /// </summary>
+        /// <param name="historyRecord"></param>
+        /// <returns></returns>
         public Task UpdateGameHistoryRecordAsync(GameHistoryRecord historyRecord)
         {
             return _storage.UpdateGameHistoryRecordAsync(historyRecord);

@@ -122,9 +122,27 @@ namespace Stormancer.Server.Plugins.GameHistory
         Task AddHistoryRecordAsync(GameHistoryRecord record);
 
 
+        /// <summary>
+        /// Returns the most recent history records a player participated in.
+        /// </summary>
+        /// <param name="participantId"></param>
+        /// <param name="skip"></param>
+        /// <param name="limit"></param>
+        /// <returns></returns>
         Task<IEnumerable<GameHistoryRecord>> GetLatestHistoryRecordAsync(Guid participantId, int skip = 0, int limit = 20);
+
+        /// <summary>
+        /// Gets a game history record by the game session id.
+        /// </summary>
+        /// <param name="gameId"></param>
+        /// <returns></returns>
         Task<GameHistoryRecord?> GetGameHistoryAsync(Guid gameId);
 
+        /// <summary>
+        /// Updates a game history record.
+        /// </summary>
+        /// <param name="historyRecord"></param>
+        /// <returns></returns>
         Task UpdateGameHistoryRecordAsync(GameHistoryRecord historyRecord);
     }
 
