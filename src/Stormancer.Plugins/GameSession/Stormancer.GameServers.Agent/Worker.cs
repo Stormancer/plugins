@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using RakNet;
 using Stormancer.Plugins;
 
@@ -8,16 +9,15 @@ namespace Stormancer.GameServers.Agent
         private readonly ILogger<Worker> _logger;
         private readonly DockerService _dockerService;
         private readonly ClientsManager _clientsManager;
-        private readonly DockerAgentConfigurationOptions _options;
+        private readonly IOptionsMonitor<DockerAgentConfigurationOptions> _options;
 
-        public Worker(ILogger<Worker> logger, IConfiguration configuration, AgentController controller, DockerService dockerService, ClientsManager clientsManager)
+        public Worker(ILogger<Worker> logger, IOptionsMonitor<DockerAgentConfigurationOptions> options, AgentController controller, DockerService dockerService, ClientsManager clientsManager)
         {
             _logger = logger;
             _dockerService = dockerService;
             _clientsManager = clientsManager;
-            _options = new DockerAgentConfigurationOptions();
-            configuration.Bind(DockerAgentConfigurationOptions.Section, _options);
-
+            _options = options;
+           
 
             ClientFactory.SetConfigFactory(() =>
             {
@@ -43,7 +43,7 @@ namespace Stormancer.GameServers.Agent
             while (!stoppingToken.IsCancellationRequested)
             {
 
-                foreach(var (id, app) in _options.Applications)
+                foreach(var (id, app) in _options.CurrentValue.Applications)
                 {
                     _clientsManager.EnsureRunning(app);
                    

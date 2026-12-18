@@ -728,11 +728,10 @@ namespace Stormancer.Server.Plugins.GameSession.ServerProviders
                                     cts.CancelAfter(60000);
                                     var result = await client.PostAsJsonAsync(new Uri(uri, "/clients/connect"), new ApplicationConfigurationOptions
                                     {
-                                        UserId = url,
                                         StormancerAccount = appInfos.AccountId,
                                         StormancerApplication = appInfos.ApplicationName,
                                         StormancerEndpoint = fed.current.endpoints.First(),
-                                        ApplicationUid = appInfos.HostUrl
+
                                     }, cts.Token);
                                 }
                                 catch (Exception) { }

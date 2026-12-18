@@ -7,6 +7,8 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 
+
+
 #if MSGPACK_CLI
 using MsgPack.Serialization;
 
@@ -75,15 +77,27 @@ namespace Stormancer.Server.Plugins.GameSession.ServerProviders
         [Key(0)]
         public IEnumerable<ContainerDescription> Containers { get; set; } = Enumerable.Empty<ContainerDescription>();
 
+        /// <summary>
+        /// Total cpu available to the agent.
+        /// </summary>
         [Key(1)]
         public float TotalCpuQuotaAvailable { get; set; }
 
+        /// <summary>
+        /// Cpu currently reserved by the agent.
+        /// </summary>
         [Key(2)]
         public float CurrentCpuQuotaUsed { get; set; }
 
+        /// <summary>
+        /// Total memory used by the quota.
+        /// </summary>
         [Key(3)]
         public int TotalMemoryQuotaAvailable { get; set; }
 
+        /// <summary>
+        /// Memory currently reserved by the agent.
+        /// </summary>
         [Key(4)]
         public int CurrentMemoryQuotaUsed { get; set; }
     }
@@ -96,27 +110,50 @@ namespace Stormancer.Server.Plugins.GameSession.ServerProviders
 #endif
     public class ContainerDescription
     {
+        /// <summary>
+        /// Id of the container if it's running.
+        /// </summary>
+        /// <remarks>
+        /// The container id is null while the container is being created.
+        /// </remarks>
         [Key(0)]
-        public string ContainerId { get; set; } = default!;
+        public string? ContainerId { get; init; }
 
-
+        /// <summary>
+        /// Image of the container.
+        /// </summary>
         [Key(1)]
-        public string Image { get; set; } = default!;
+        public required string Image { get; init; }
 
+        /// <summary>
+        /// Time the container was created on.
+        /// </summary>
         [Key(2)]
-        public DateTime CreatedOn { get; set; }
+        public required DateTime CreatedOn { get; init; }
 
+        /// <summary>
+        /// Id of the agent hosting this container.
+        /// </summary>
         [Key(3)]
-        public string AgentId { get; set; } = default!;
+        public required string AgentId { get; init; }
 
+        /// <summary>
+        /// Cpu quota allocated to the container.
+        /// </summary>
         [Key(4)]
-        public float CpuQuota { get; set; }
+        public float CpuQuota { get; init; }
 
+        /// <summary>
+        /// Memory quota allocated to the container.
+        /// </summary>
         [Key(5)]
-        public long MemoryQuota { get; set; }
+        public long MemoryQuota { get; init; }
 
+        /// <summary>
+        /// Name of the container
+        /// </summary>
         [Key(6)]
-        public string Name { get; set; } = default!;
+        public required string Name { get; init; }
 
       
     }
@@ -215,72 +252,136 @@ namespace Stormancer.Server.Plugins.GameSession.ServerProviders
         [MemberNotNullWhen(false, "Error")]
         public bool Success { get; set; }
 
+        /// <summary>
+        /// Total cpu available to the agent.
+        /// </summary>
         [Key(1)]
         public float TotalCpuQuotaAvailable { get; set; }
 
+        /// <summary>
+        /// Cpu the agent is reserving.
+        /// </summary>
         [Key(2)]
         public float CurrentCpuQuotaUsed { get; set; }
 
+        /// <summary>
+        /// Total memory available to the agent.
+        /// </summary>
         [Key(3)]
         public long TotalMemoryQuotaAvailable { get; set; }
 
+        /// <summary>
+        /// Memory the agent is currently reserving.
+        /// </summary>
         [Key(4)]
         public long CurrentMemoryQuotaUsed { get; set; }
 
+        /// <summary>
+        /// Container
+        /// </summary>
         [Key(5)]
         public ContainerDescription? Container { get; set; }
 
+        /// <summary>
+        /// Error details if success is false.
+        /// </summary>
         [Key(6)]
         public string? Error { get; set; }
     }
 
+    /// <summary>
+    /// Arguments to stop a container.
+    /// </summary>
 #if !MSGPACK_CLI
     [MessagePackObject]
 #endif
     public class ContainerStopParameters
     {
+        /// <summary>
+        /// Id of the container
+        /// </summary>
         [Key(0)]
-        public string ContainerId { get; set; } = default!;
+        public required string ContainerId { get; init; }
 
+        /// <summary>
+        /// Time to wait for container shutdown before killing it in seconds.
+        /// </summary>
         [Key(1)]
-        public uint WaitBeforeKillSeconds { get; internal set; }
+        public uint WaitBeforeKillSeconds { get; init; }
     }
 
+    /// <summary>
+    /// Response of a container stop request.
+    /// </summary>
 #if !MSGPACK_CLI
     [MessagePackObject]
 #endif
     public class ContainerStopResponse
     {
+        /// <summary>
+        /// Total cpu available to the agent.
+        /// </summary>
         [Key(1)]
         public float TotalCpuQuotaAvailable { get; set; }
 
+        /// <summary>
+        /// Cpu currently reserved by the agent.
+        /// </summary>
         [Key(2)]
         public float CurrentCpuQuotaUsed { get; set; }
 
+        /// <summary>
+        /// Total memory available to the agent.
+        /// </summary>
         [Key(3)]
         public long TotalMemoryQuotaAvailable { get; set; }
 
+        /// <summary>
+        /// Memory currently reserved by the agent.
+        /// </summary>
         [Key(4)]
         public long CurrentMemoryQuotaUsed { get; set; }
     }
 
+
+    /// <summary>
+    /// Arguments of a request log request operation.
+    /// </summary>
 #if !MSGPACK_CLI
     [MessagePackObject]
 #endif
     public class GetContainerLogsParameters
     {
+        /// <summary>
+        /// Id of the container to request logs for.
+        /// </summary>
         [Key(0)]
-        public string ContainerId { get; set; } = default!;
+        public required string ContainerId { get; init; }
 
+        /// <summary>
+        /// Optional start date.
+        /// </summary>
         [Key(1)]
         public DateTime? Since { get;  set; }
 
+        /// <summary>
+        /// Optional end date.
+        /// </summary>
         [Key(2)]
         public DateTime? Until { get;  set; }
 
+        /// <summary>
+        /// Max of log lines to return.
+        /// </summary>
+        /// <remarks>
+        /// 0 to receive an unlimited number of lines.
+        /// </remarks>
         [Key(3)]
         public uint Size { get;  set; }
 
+        /// <summary>
+        /// If true, the agent will stream logs in real time to the requester.
+        /// </summary>
         [Key(4)]
         public bool Follow { get;  set; }
     }
@@ -387,21 +488,35 @@ namespace Stormancer.Server.Plugins.GameSession.ServerProviders
         public ContainerStatusUpdateType EventType { get; set; }
     }
 
+
+    /// <summary>
+    /// Arguments of a container stats request operation.
+    /// </summary>
 #if !MSGPACK_CLI
     [MessagePackObject]
 #endif
     public class GetContainerStatsParameters
     {
+        /// <summary>
+        /// Id of the client to get stats from.
+        /// </summary>
         [Key(0)]
-        public string ContainerId { get; set; } = default!;
+        public required string ContainerId { get; init; }
 
+        /// <summary>
+        /// If true, stream the stats to the client.
+        /// </summary>
         [Key(1)]
         public bool Stream { get;  set; }
 
-        [Key(2)]
-        public bool OneShot { get;  set; }
     }
 
+    /// <summary>
+    /// Response message of a get container stats request.
+    /// </summary>
+    /// <remarks>
+    /// If <see cref="GetContainerStatsParameters.Stream"/> is true, the agent will stream <see cref="GetContainerStatsResponse"/> objects.
+    /// </remarks>
 #if !MSGPACK_CLI
     [MessagePackObject]
 #endif
@@ -410,38 +525,70 @@ namespace Stormancer.Server.Plugins.GameSession.ServerProviders
 
     }
 
+
+    /// <summary>
+    /// Status of an agent.
+    /// </summary>
 #if !MSGPACK_CLI
     [MessagePackObject]
 #endif
     public class AgentStatusDto
     {
+        /// <summary>
+        /// Claims
+        /// </summary>
         [Key(0)]
-        public Dictionary<string, string> Claims { get; set; } = default!;
+        public required Dictionary<string, string> Claims { get; set; }
 
+        /// <summary>
+        /// Version of docker run by the agent.
+        /// </summary>
         [Key(1)]
-        public string DockerVersion { get; set; } = default!;
+        public required string DockerVersion { get; set; }
 
+        /// <summary>
+        /// Version of the agent software.
+        /// </summary>
         [Key(2)]
-        public string AgentVersion { get; set; } = default!;
+        public required string AgentVersion { get; set; }
 
+        /// <summary>
+        /// Details if the agent is in error state.
+        /// </summary>
         [Key(3)]
-        public string Error { get; set; } = default!;
+        public string? Error { get; set; }
 
+        /// <summary>
+        /// Cpu reserved by the agent.
+        /// </summary>
         [Key(4)]
         public float ReservedCpu { get; set; }
 
+        /// <summary>
+        /// Total Cpu available to the agent.
+        /// </summary>
         [Key(5)]
         public float TotalCpu { get; set; }
 
+        /// <summary>
+        /// Memory reserved by the agent.
+        /// </summary>
         [Key(6)]
         public long ReservedMemory { get; set; }
 
+        /// <summary>
+        /// Total memory available to the agent.
+        /// </summary>
         [Key(7)]
         public long TotalMemory { get; set; }
 
 
     }
 
+
+    /// <summary>
+    /// Docker credentials
+    /// </summary>
 #if !MSGPACK_CLI
     [MessagePackObject]
 #endif
@@ -544,36 +691,27 @@ namespace Stormancer.Server.Plugins.GameSession.ServerProviders
             if (StormancerEndpoint != other.StormancerEndpoint) return false;
             if (StormancerAccount != other.StormancerAccount) return false;
             if (StormancerApplication != other.StormancerApplication) return false;
-            if(this.ApplicationUid != other.ApplicationUid) return false;
-
             return true;
         }
 
         /// <summary>
         /// Gets or sets the endpoint to connect to.
         /// </summary>
-        public string? StormancerEndpoint { get; set; }
+        [System.ComponentModel.DataAnnotations.Required]
+        public required string StormancerEndpoint { get; init; }
 
         /// <summary>
         /// Gets or sets the account of the app to connect to.
         /// </summary>
-        public string? StormancerAccount { get; set; }
+        [System.ComponentModel.DataAnnotations.Required]
+        public required string StormancerAccount { get; init; }
 
         /// <summary>
         /// Gets or sets the name of the app to connect to.
         /// </summary>
-        public string? StormancerApplication { get; set; }
+        [System.ComponentModel.DataAnnotations.Required]
+        public required string StormancerApplication { get; init; }
 
-        /// <summary>
-        /// Gets or sets the userId the agent should use.
-        /// </summary>
-        public string? UserId { get; set; }
-
-        
-        /// <summary>
-        /// Gets or sets the user id to use for this client.
-        /// </summary>
-        public string? ApplicationUid { get; set; }
 
         ///<inheritdoc/>
         public override bool Equals(object? obj)
@@ -583,7 +721,7 @@ namespace Stormancer.Server.Plugins.GameSession.ServerProviders
         ///<inheritdoc/>
         public override int GetHashCode()
         {
-            return HashCode.Combine(StormancerEndpoint, StormancerAccount, StormancerApplication, UserId, ApplicationUid);
+            return HashCode.Combine(StormancerEndpoint, StormancerAccount, StormancerApplication);
         }
 
         /// <inheritdoc/>

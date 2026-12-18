@@ -99,7 +99,7 @@ namespace Stormancer.Server.Plugins.GameSession.ServerPool
         private readonly ISceneHost _scene;
         private readonly IDataProtector _dataProtector;
         private readonly GameSessionEventsRepository _events;
-        private JObject config;
+        private JObject? config;
         private ConcurrentDictionary<string, Server> _startingServers = new ConcurrentDictionary<string, Server>();
         private ConcurrentDictionary<string, Server> _readyServers = new ConcurrentDictionary<string, Server>();
         private ConcurrentDictionary<string, Server> _runningServers = new ConcurrentDictionary<string, Server>();
@@ -223,11 +223,15 @@ namespace Stormancer.Server.Plugins.GameSession.ServerPool
             isRunning = false;
         }
 
-        public async Task<WaitGameServerResult> TryWaitGameServerAsync(string gameSessionId, string gameSessionTemplate, GameSessionConfiguration gsConfig,Dictionary<string,string> gsArgs, CancellationToken cancellationToken)
+        public async Task<WaitGameServerResult> TryWaitGameServerAsync(string gameSessionId, string gameSessionTemplate, GameSessionConfiguration gsConfig, Dictionary<string, string> gsArgs, CancellationToken cancellationToken)
         {
             if (!isRunning)
             {
                 throw new InvalidOperationException("Pool not running");
+            }
+            if (config == null)
+            {
+                throw new InvalidOperationException("Pool configuration not set.");
             }
 
             var tcs = new TaskCompletionSource<WaitGameServerResult>();
@@ -240,7 +244,7 @@ namespace Stormancer.Server.Plugins.GameSession.ServerPool
             record.CustomData["pool"] = this.Id;
             record.CustomData["poolType"] = provider.Type;
             _events.PostEvent(record);
-            var result = await provider.TryStartServer(gameSessionId, authToken, this.config, gsConfig.PreferredRegions,gameSessionTemplate, gsArgs, cancellationToken);
+            var result = await provider.TryStartServer(gameSessionId, authToken, this.config, gsConfig.PreferredRegions, gameSessionTemplate, gsArgs, cancellationToken);
 
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             using var cts2 = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, cancellationToken);
@@ -250,7 +254,7 @@ namespace Stormancer.Server.Plugins.GameSession.ServerPool
 
             if (result.Success)
             {
-                var server = new Server { Context = result.Context, GameServer = result.Instance, Id = gameSessionId,  Region = result.Region };
+                var server = new Server { Context = result.Context, GameServer = result.Instance, Id = gameSessionId, Region = result.Region };
                 _startingServers.TryAdd(gameSessionId, server);
                 server.Context = result.Context;
                 server.GameServer = result.Instance;
@@ -265,14 +269,14 @@ namespace Stormancer.Server.Plugins.GameSession.ServerPool
 
                 using var registration = cts2.Token.Register(() =>
                 {
-                    if (tcs.TrySetResult( WaitGameServerResult.Failed("startupCancelled")))
+                    if (tcs.TrySetResult(WaitGameServerResult.Failed("startupCancelled")))
                     {
                         server.GameServer.OnClosed();
                     }
 
                 });
                 var waitGameServerResult = await tcs.Task;
-                
+
                 record.CustomData["region"] = server.Region;
                 record.CustomData["success"] = true;
                 _events.PostEvent(record);
@@ -321,11 +325,11 @@ namespace Stormancer.Server.Plugins.GameSession.ServerPool
                     Config = server.GameSessionConfiguration,
                     GameSessionId = server.Id
                 };
-                server.RequestCompletedCompletionSource.SetResult( WaitGameServerResult.Successful( new GameServer
-                    {
-                        GameServerId = new GameServerId { Id = server.Id, PoolId = this.Id },
-                        GameServerSessionId = client.SessionId
-                    }
+                server.RequestCompletedCompletionSource.SetResult(WaitGameServerResult.Successful(new GameServer
+                {
+                    GameServerId = new GameServerId { Id = server.Id, PoolId = this.Id },
+                    GameServerSessionId = client.SessionId
+                }
                 ));
                 return startupParameters;
             }
@@ -367,16 +371,16 @@ namespace Stormancer.Server.Plugins.GameSession.ServerPool
         /// <returns></returns>
         public IAsyncEnumerable<string> QueryLogsAsync(string gameSessionId, DateTime? since, DateTime? until, uint size, bool follow, CancellationToken cancellationToken)
         {
-           
-                return provider.QueryLogsAsync(gameSessionId, since, until, size, follow, cancellationToken);
-          
+
+            return provider.QueryLogsAsync(gameSessionId, since, until, size, follow, cancellationToken);
+
         }
 
         public Task<bool> KeepServerAlive(string gameSessionId)
         {
             if (_runningServers.TryGetValue(gameSessionId, out var server))
             {
-                return provider.KeepServerAliveAsync(gameSessionId,server.Context);
+                return provider.KeepServerAliveAsync(gameSessionId, server.Context);
             }
             else
             {

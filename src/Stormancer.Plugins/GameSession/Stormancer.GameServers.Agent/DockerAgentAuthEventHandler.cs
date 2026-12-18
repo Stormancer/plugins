@@ -29,14 +29,14 @@ namespace Stormancer.GameServers.Agent
             claims.Add("quotas.maxMemory", _agentOptions.MaxMemory.ToString());
             claims.Add("quotas.maxCpu", _agentOptions.MaxCpu.ToString());
             claims.Add("name", _agentOptions.Name);
-            claims.Add("uid", _agentApi.AgentUid);
+            claims.Add("uid", _agentApi.AgentUid ?? "-");
             if (_agentOptions.Region != null)
             {
                 claims.Add("agent.region", _agentOptions.Region);
 
                 claims.Add("agent.webApi", $"http://{_agentOptions.PublicIp}:{_agentOptions.HttpPort}");
             }
-           
+
 
             var jwt = Jose.JWT.Encode(claims, privateKey.GetRSAPrivateKey(), JwsAlgorithm.RS256, new Dictionary<string, object>
             {

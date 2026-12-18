@@ -14,7 +14,7 @@ namespace Stormancer.GameServers.Agent
         {
             this.logger = logger;
         }
-        public void Log(Diagnostics.LogLevel level, string category, string message, object data = null)
+        public void Log(Diagnostics.LogLevel level, string category, string message, object? data = null)
         {
             logger.Log(GetLogLevel(level), Stormancer, (category, message), null, (tuple, ex) =>
             {
