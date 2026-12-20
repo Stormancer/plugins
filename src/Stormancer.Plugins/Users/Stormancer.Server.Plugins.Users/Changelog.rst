@@ -17,6 +17,7 @@ Added
 - Added OAuth identity provider capabilities.
 - Added Identities to user object.
 - Added maintenance worker to automatically generate keys for OAuth.
+- Added `IUserTrustService`. This interface enable plugins to check the level of trust the backend should have with a given peer (backend code should not trust a Steam client the same way it does trust, for instance, a console game client or a dedicated server under control of the studio.). Plugins can implement `IUserTrustProvider` to affect the trust level of a peer.
 
 Changed
 *******

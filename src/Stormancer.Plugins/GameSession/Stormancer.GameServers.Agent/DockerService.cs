@@ -3,6 +3,7 @@ using Docker.DotNet;
 using Docker.DotNet.Models;
 using Microsoft.AspNetCore.Mvc.TagHelpers;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using MsgPack.Serialization;
 using Newtonsoft.Json;
 using RakNet;
@@ -26,17 +27,41 @@ using static System.Net.Mime.MediaTypeNames;
 
 namespace Stormancer.GameServers.Agent
 {
+    /// <summary>
+    /// Docker container event types.
+    /// </summary>
     public enum ContainerEventType
     {
+        /// <summary>
+        /// Container started
+        /// </summary>
         Start,
+
+        /// <summary>
+        /// Container stopped.
+        /// </summary>
         Stop
     }
+
+    /// <summary>
+    /// Results of a start container operation.
+    /// </summary>
     public class StartContainerResult
     {
-        public bool Success { get; set; }
+        /// <summary>
+        /// Gets a boolean indicating whether
+        /// </summary>
+        public bool Success { get; init; }
 
-        public ServerContainer? Container { get; set; }
-        public string? Error { get; set; }
+        /// <summary>
+        /// The container created.
+        /// </summary>
+        public ServerContainer? Container { get; init; }
+
+        /// <summary>
+        /// Error message if the operation was not successful.
+        /// </summary>
+        public string? Error { get; init; }
     }
     internal class DockerService : IProgress<Message>
     {
@@ -44,16 +69,16 @@ namespace Stormancer.GameServers.Agent
 
         private DockerClient _docker;
         private readonly ILogger _logger;
-        private readonly IConfiguration _configuration;
+        private readonly IOptionsMonitor<DockerAgentConfigurationOptions> _configuration;
         private readonly PortsManager _portsManager;
         private readonly Messager _messager;
-        private readonly DockerAgentConfigurationOptions _options;
+        private DockerAgentConfigurationOptions Options => _configuration.CurrentValue;
 
 
 
         public DockerService(
             ILogger<DockerService> logger,
-            IConfiguration configuration,
+            IOptionsMonitor<DockerAgentConfigurationOptions> configuration,
             PortsManager portsManager,
             Messager messager)
         {
@@ -65,15 +90,13 @@ namespace Stormancer.GameServers.Agent
             _configuration = configuration;
             _portsManager = portsManager;
             _messager = messager;
-            _options = new DockerAgentConfigurationOptions();
 
-            _configuration.Bind(DockerAgentConfigurationOptions.Section, _options);
             _ = StartMonitorDocker();
         }
 
 
 
-        public string AgentId => _options.Name;
+        public string AgentId => Options.Name;
         public async Task<bool> IsDockerRunning()
         {
             try
@@ -111,18 +134,18 @@ namespace Stormancer.GameServers.Agent
 
                 try
                 {
-                    if (container.State.Contains("running", StringComparison.InvariantCultureIgnoreCase) && container.Labels.TryGetValue("stormancer.agent.owner", out var ownerName) && ownerName == _options.Name)
+                    if (container.State.Contains("running", StringComparison.InvariantCultureIgnoreCase) && (container.Labels?.TryGetValue("stormancer.agent.owner", out var ownerName) ?? false) && ownerName == AgentId)
                     {
                         //labels["stormancer.agent.clientId"] = agentId.ToString();
                         //labels["stormancer.reservedMemory"] = reservedMemory.ToString();
                         //labels["stormancer.reservedCpu"] = reservedCpu.ToString();
                         //labels["stormancer.crashReportConfig"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(crashReportConfiguration)));
-                        var name = container.Names.First();
+                        var name = container.Names?.FirstOrDefault() ?? "<unknown>";
                         var reservedMemory = container.Labels.TryGetValue("stormancer.reservedMemory", out var str) ? int.TryParse(str, out var mem) ? mem : 0 : 0;
                         var reservedCpu = container.Labels.TryGetValue("stormancer.reservedCpu", out str) ? float.TryParse(str, out var cpu) ? cpu : 0 : 0;
                         var expiresOn = container.Labels.TryGetValue("stormancer.expiresOn", out str) ? DateTime.TryParse(str, out var date) ? date : DateTime.UtcNow : DateTime.UtcNow;
-                        var reservedPorts = container.Labels.TryGetValue("stormancer.reservedPorts", out var reservedPortsStr) ? reservedPortsStr.Split(',').Select(s => ushort.Parse(s)) : Enumerable.Empty<ushort>();
-                        ;
+                        var reservedPorts = container.Labels.TryGetValue("stormancer.reservedPorts", out var reservedPortsStr) ? reservedPortsStr.Split(',').Select(ushort.Parse) : Enumerable.Empty<ushort>();
+
                         _logger.Log(LogLevel.Information, "Loading running container {name}, expiresOn={expiresOn}, reservedPorts={reservedPorts}", name, expiresOn, reservedPortsStr);
                         Server.Plugins.GameSession.ServerProviders.CrashReportConfiguration? crashReportConfiguration = null;
                         try
@@ -133,12 +156,12 @@ namespace Stormancer.GameServers.Agent
 
                         var serverContainer = new ServerContainer(0, name, container.Image, container.Created, reservedMemory, reservedCpu, crashReportConfiguration ?? new Server.Plugins.GameSession.ServerProviders.CrashReportConfiguration(), expiresOn)
                         {
-                             DockerContainerId = container.ID
+                            DockerContainerId = container.ID
                         };
-                        
+
                         foreach (var port in reservedPorts)
                         {
-                            serverContainer.AddResource(_portsManager.AcquirePort(port));
+                            serverContainer.AssociateResource(_portsManager.AcquirePort(port));
                         }
                         _trackedContainers.Add(name, serverContainer);
 
@@ -202,8 +225,8 @@ namespace Stormancer.GameServers.Agent
 
         private Dictionary<string, ServerContainer> _trackedContainers = new Dictionary<string, ServerContainer>();
 
-        public long TotalMemory => _options.MaxMemory;
-        public float TotalCpu => _options.MaxCpu;
+        public long TotalMemory => Options.MaxMemory;
+        public float TotalCpu => Options.MaxCpu;
 
         public bool IsRunning { get; private set; }
         public long UsedMemory
@@ -352,7 +375,6 @@ namespace Stormancer.GameServers.Agent
             int agentId,
             string image,
             string name,
-            string agentUserId,
             Dictionary<string, string> labels,
             Dictionary<string, string> environmentVariables,
             long memoryLimit,
@@ -404,7 +426,7 @@ namespace Stormancer.GameServers.Agent
                     }
                 }
 
-                var publicIp = _options.PublicIp;
+                var publicIp = Options.PublicIp;
                 if (publicIp == null)
                 {
                     throw new InvalidOperationException("'PublicIp' not set in the configuration.");
@@ -419,7 +441,6 @@ namespace Stormancer.GameServers.Agent
                 environmentVariables["Stormancer_Server_PublishedAddresses"] = publicIp;
                 environmentVariables["Stormancer_Server_PublishedPort"] = portReservation.Port.ToString();
                 labels["stormancer.agent"] = AgentId;
-                labels["stormancer.agent.userId"] = agentUserId;
                 labels["stormancer.agent.clientId"] = agentId.ToString();
                 labels["stormancer.reservedMemory"] = reservedMemory.ToString();
                 labels["stormancer.reservedCpu"] = reservedCpu.ToString();
@@ -432,7 +453,7 @@ namespace Stormancer.GameServers.Agent
                 }
 
                 labels["stormancer.reservedPorts"] = portReservation.Port.ToString();
-                labels["stormancer.agent.owner"] = _options.Name;
+                labels["stormancer.agent.owner"] = AgentId;
 
                 CreateContainerParameters parameters = new CreateContainerParameters()
                 {
@@ -480,11 +501,12 @@ namespace Stormancer.GameServers.Agent
 
                 var response = await _docker.Containers.CreateContainerAsync(parameters);
 
+                serverContainer.DockerContainerId = response.ID;
+                serverContainer.AssociateResource(portReservation);
 
                 _logger.Log(LogLevel.Information, "Starting docker container {id} from image {image}.", response.ID, image);
 
-                serverContainer.DockerContainerId = response.ID;
-                serverContainer.AddResource(portReservation);
+                
 
                 var startResponse = await _docker.Containers.StartContainerAsync(response.ID, new Docker.DotNet.Models.ContainerStartParameters { });
 
@@ -535,7 +557,7 @@ namespace Stormancer.GameServers.Agent
 
             foreach (var container in response)
             {
-                var name = container.Names.FirstOrDefault()?.Trim('/');
+                var name = container.Names?.FirstOrDefault()?.Trim('/');
                 if (name != null && _trackedContainers.TryGetValue(name, out var server) && agentId == server.AgentId)
                 {
                     yield return server;
@@ -594,7 +616,7 @@ namespace Stormancer.GameServers.Agent
 
 
         }
-        public async IAsyncEnumerable<ContainerStatsResponse> GetContainerStatsAsync(int agentId, string name, bool stream, bool oneShot, [EnumeratorCancellation] CancellationToken cancellationToken)
+        public async IAsyncEnumerable<ContainerStatsResponse> GetContainerStatsAsync(int agentId, string name, bool stream, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             var containerId = GetContainerIdByName(agentId, name);
             if (containerId == null)
@@ -602,7 +624,7 @@ namespace Stormancer.GameServers.Agent
                 yield break;
             }
 
-            var source = new ResponseSource<ContainerStatsResponse>((progress, ct) => _docker.Containers.GetContainerStatsAsync(containerId, new ContainerStatsParameters { Stream = stream, OneShot = oneShot }, progress, ct));
+            var source = new ResponseSource<ContainerStatsResponse>((progress, ct) => _docker.Containers.GetContainerStatsAsync(containerId, new ContainerStatsParameters { Stream = stream, OneShot = false }, progress, ct));
             await foreach (var response in source.GetResponses(cancellationToken))
             {
 
@@ -631,7 +653,7 @@ namespace Stormancer.GameServers.Agent
             var containers = await _docker.Containers.ListContainersAsync(new ContainersListParameters { All = true, });
             foreach (var container in containers)
             {
-                if (container.Names.Any(n => n.EndsWith(name)))
+                if (container.Names?.Any(n => n.EndsWith(name)) ?? false)
                 {
                     return container.ID;
                 }
@@ -797,7 +819,7 @@ namespace Stormancer.GameServers.Agent
                     if (file.StartsWith('/'))
                     {
                         var containerFile = await GetContainerFile(server.DockerContainerId, file, cancellationToken);
-                        if (containerFile != null)
+                        if (containerFile != null && containerFile.Stream != null)
                         {
                             var entry = archive.CreateEntry($"container-{file}.tar", CompressionLevel.SmallestSize);
 
@@ -806,10 +828,10 @@ namespace Stormancer.GameServers.Agent
                     }
                 }
 
-                if (server.CrashReportConfiguration.IncludeDump && _options.CorePath != null)
+                if (server.CrashReportConfiguration.IncludeDump && Options.CorePath != null)
                 {
-                    var containerFile = await GetContainerFile(server.DockerContainerId, _options.CorePath, cancellationToken);
-                    if (containerFile != null)
+                    var containerFile = await GetContainerFile(server.DockerContainerId, Options.CorePath, cancellationToken);
+                    if (containerFile != null && containerFile.Stream != null)
                     {
                         var entry = archive.CreateEntry($"core_dump.tar", CompressionLevel.SmallestSize);
 
@@ -818,11 +840,11 @@ namespace Stormancer.GameServers.Agent
                 }
             }
         }
-        async Task<long> GetStatusCode(string containerId)
+        async Task<long?> GetStatusCode(string containerId)
         {
 
             var inspectResult = await _docker.Containers.InspectContainerAsync(containerId);
-            return inspectResult.State.ExitCode;
+            return inspectResult.State?.ExitCode;
 
         }
 
@@ -838,7 +860,7 @@ namespace Stormancer.GameServers.Agent
                 var version = await _docker.System.GetVersionAsync();
                 return new AgentStatus
                 {
-                    Claims = _options.Attributes,
+                    Claims = Options.Attributes,
 
                     AgentVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? string.Empty,
                     DockerVersion = version.Version,
@@ -852,11 +874,15 @@ namespace Stormancer.GameServers.Agent
             {
                 return new AgentStatus
                 {
-                    Claims = _options.Attributes,
+                    Claims = Options.Attributes,
 
                     AgentVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? string.Empty,
                     DockerVersion = string.Empty,
-                    Error = ex.ToString()
+                    Error = ex.ToString(),
+                    ReservedCpu = this.UsedCpu,
+                    TotalCpu = TotalCpu,
+                    ReservedMemory = UsedMemory,
+                    TotalMemory = TotalMemory
                 };
             }
         }
@@ -892,21 +918,41 @@ namespace Stormancer.GameServers.Agent
         /// </summary>
         public required string DockerVersion { get; set; }
 
-        public string AgentVersion { get; set; }
-        public string Error { get; set; }
+        /// <summary>
+        /// Version of the agent.
+        /// </summary>
+        public required string AgentVersion { get; set; }
 
-        public float ReservedCpu { get; set; }
+        /// <summary>
+        /// Optional error status of the agent.
+        /// </summary>
+        public string? Error { get; set; }
+
+        /// <summary>
+        /// Cpu reserved to the agent.
+        /// </summary>
+        public required float ReservedCpu { get; set; }
+
+        /// <summary>
+        /// Total cpu available to the agent.
+        /// </summary>
+        public required float TotalCpu { get; set; }
+
+        /// <summary>
+        /// Memory reserverd by the agent.
+        /// </summary>
+        public required long ReservedMemory { get; set; }
 
 
-        public float TotalCpu { get; set; }
-
-
-        public long ReservedMemory { get; set; }
-
-
-        public long TotalMemory { get; set; }
+        /// <summary>
+        /// Total memory available to the agent.
+        /// </summary>
+        public required long TotalMemory { get; set; }
     }
 
+    /// <summary>
+    /// Represents a container managed by the agent.
+    /// </summary>
     public class ServerContainer : IDisposable
     {
         internal ServerContainer(int agentId, string name, string image, DateTime created, long memory, float cpuCount, Server.Plugins.GameSession.ServerProviders.CrashReportConfiguration crashReportConfiguration, DateTime? expiresOn)
@@ -921,13 +967,44 @@ namespace Stormancer.GameServers.Agent
             ExpiresOn = expiresOn;
         }
 
+        /// <summary>
+        /// id of the agent.
+        /// </summary>
         public int AgentId { get; }
+
+        /// <summary>
+        /// Id of the container, if available.
+        /// </summary>
         public string? DockerContainerId { get; set; }
+
+        /// <summary>
+        /// Name of the container
+        /// </summary>
         public string Name { get; }
+
+        /// <summary>
+        /// Image used.
+        /// </summary>
         public string Image { get; }
+
+        /// <summary>
+        /// Creation date of the container.
+        /// </summary>
         public DateTime Created { get; }
+
+        /// <summary>
+        /// Memory quota allocated to the container.
+        /// </summary>
         public long Memory { get; }
+
+        /// <summary>
+        /// Cpu quota allocated to the container.
+        /// </summary>
         public float CpuQuota { get; }
+
+        /// <summary>
+        /// Crash report configuration of the container.
+        /// </summary>
         public Server.Plugins.GameSession.ServerProviders.CrashReportConfiguration CrashReportConfiguration { get; }
 
         /// <summary>
@@ -935,7 +1012,11 @@ namespace Stormancer.GameServers.Agent
         /// </summary>
         public DateTime? ExpiresOn { get; set; }
 
-        public void AddResource(IDisposable resource)
+        /// <summary>
+        /// Associates a resource with the container.
+        /// </summary>
+        /// <param name="resource"></param>
+        public void AssociateResource(IDisposable resource)
         {
             _resources.Add(resource);
         }
@@ -952,20 +1033,35 @@ namespace Stormancer.GameServers.Agent
         }
     }
 
-    public enum ServerContainerStateChangeEventType
-    {
-        Start,
-        Stop
-    }
+    /// <summary>
+    /// Container state changed event.
+    /// </summary>
     public class ServerContainerStateChange
     {
-        public ServerContainer Container { get; set; }
-        public ContainerEventType Status { get; internal set; }
+        /// <summary>
+        /// Container.
+        /// </summary>
+        public required ServerContainer Container { get; init; }
+
+        /// <summary>
+        /// Event type.
+        /// </summary>
+        public ContainerEventType Status { get; init; }
     }
 
+    /// <summary>
+    /// Results of a get logs request.
+    /// </summary>
     public class GetLogsResult
     {
-        public string StdOut { get; set; }
-        public string StdErr { get; set; }
+        /// <summary>
+        /// Content of the std out logs.
+        /// </summary>
+        public required string StdOut { get; init; }
+
+        /// <summary>
+        /// Content of the standard error logs.
+        /// </summary>
+        public required string StdErr { get; init; }
     }
 }

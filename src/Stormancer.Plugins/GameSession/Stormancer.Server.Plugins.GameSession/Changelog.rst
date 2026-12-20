@@ -25,6 +25,7 @@ Added
 - Added IsDedicatedServer extension method to Session.
 - Added IGameSessionService.Scene property.
 - Added Gamesession Name property in configuration object.
+- Added `IUserTrustProvider` implementation to give enable full trust for dedicated game servers managed by server pools.
 
 Fixed
 *****

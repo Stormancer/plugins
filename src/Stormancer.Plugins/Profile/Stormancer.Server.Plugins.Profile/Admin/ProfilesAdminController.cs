@@ -53,7 +53,7 @@ namespace Stormancer.Server.Plugins.Profile.Admin
 
         [HttpPost]
         [Route("search")]
-        public async Task<ActionResult<Dictionary<string,Dictionary<string,object>>>> GetBatch([FromBody] BatchGetProfilesRequest args, CancellationToken cancellationToken)
+        public async Task<ActionResult<Dictionary<string,Dictionary<string,object>?>>> GetBatch([FromBody] BatchGetProfilesRequest args, CancellationToken cancellationToken)
         {
             await using var scope = _scene.CreateRequestScope();
 
@@ -61,7 +61,7 @@ namespace Stormancer.Server.Plugins.Profile.Admin
 
            
             var result = await profiles.GetProfiles(args.UserIds,args.DisplayMode, null,cancellationToken);
-            return Ok(result.ToDictionary(kvp => kvp.Key, kvp => kvp.Value. ToDictionary(innerKvp => innerKvp.Key, innerKvp => innerKvp.Value.ToObject())));
+            return Ok(result.ToDictionary(kvp => kvp.Key, kvp => kvp.Value?.ToDictionary(innerKvp => innerKvp.Key, innerKvp => innerKvp.Value.ToObject())));
         }
 
         /// <summary>

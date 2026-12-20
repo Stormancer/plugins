@@ -14,6 +14,7 @@ Unreleased
 Changed
 *******
 - Updated to dotnet11.
+- Updated for compatibility with Game History.
 
 2.0.3.28
 ----------

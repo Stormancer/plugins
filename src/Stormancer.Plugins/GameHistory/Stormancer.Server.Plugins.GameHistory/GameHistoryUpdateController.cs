@@ -1,12 +1,9 @@
-﻿using Stormancer.Server.Plugins.API;
+﻿using Newtonsoft.Json.Linq;
+using Stormancer.Server.Plugins.API;
 using Stormancer.Server.Plugins.GameSession;
 using Stormancer.Server.Plugins.Users;
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -42,14 +39,16 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
         [Api(ApiAccess.Public, ApiType.Rpc)]
-        public async Task UpdatePlayerData(IScenePeerClient peer, JsonObject playerData, CancellationToken cancellationToken)
+        public async Task UpdatePlayerData(IScenePeerClient peer, JObject playerData, CancellationToken cancellationToken)
         {
             var session = await _userSessions.GetSession(peer, cancellationToken);
             if(session == null)
             {
                 throw new ClientException("notAuthenticated");
             }
-            await _gameHistory.UpdateParticipants([new GameParticipant { CustomData = JsonSerializer.SerializeToDocument(playerData), Session = session }]);
+            var playerDataString = playerData.ToString(Newtonsoft.Json.Formatting.None);
+
+            await _gameHistory.UpdateParticipants([new GameParticipant { CustomData = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonDocument>(playerDataString)!, Session = session }]);
         }
 
 
@@ -61,7 +60,7 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// <returns></returns>
         /// <exception cref="ClientException"></exception>
         [Api(ApiAccess.Public, ApiType.Rpc)]
-        public async Task<JsonObject> GetPlayerData(IScenePeerClient peer, CancellationToken cancellationToken)
+        public async Task<JObject> GetPlayerData(IScenePeerClient peer, CancellationToken cancellationToken)
         {
             var session = await _userSessions.GetSession(peer, cancellationToken);
             if (session == null || session.User == null)
@@ -72,18 +71,20 @@ namespace Stormancer.Server.Plugins.GameHistory
             var record = await _gameHistory.GetCurrentGameHistoryRecord();
             if(record == null)
             {
-                return new JsonObject();
+                return new JObject();
             }
             var userId = Guid.Parse(session.User.Id);
 
             var participant = record.Participants.FirstOrDefault(p => p.UserRecordId == userId);
 
-            if(participant == null)
+            if(participant?.CustomData == null)
             {
-                return new JsonObject();
+                return new JObject();
             }
 
-            return (JsonObject?)JsonSerializer.SerializeToNode(participant.CustomData) ?? new JsonObject();
+            var customDataString = System.Text.Json.JsonSerializer.Serialize(participant.CustomData);
+
+            return JObject.Parse(customDataString);
             
         }
     }

@@ -32,6 +32,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Stormancer.Server.Plugins.GameHistory
@@ -41,7 +42,14 @@ namespace Stormancer.Server.Plugins.GameHistory
     /// </summary>
     public class GameParticipant
     {
+        /// <summary>
+        /// The session of the participant.
+        /// </summary>
         public required Session Session { get; init; }
+
+        /// <summary>
+        /// Custom json that should be associated with the participant in the history.
+        /// </summary>
         public required JsonDocument CustomData { get; init; }
     }
 
@@ -59,7 +67,7 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// <param name="storage"></param>
         public GameHistoryService(
             IGameSessionService gameSession,
-            ITrustService trust,
+            IUserTrustService trust,
             IGameHistoryStorage storage)
         {
             _gameSession = gameSession;
@@ -68,9 +76,17 @@ namespace Stormancer.Server.Plugins.GameHistory
         }
 
         private readonly IGameSessionService _gameSession;
-        private readonly ITrustService _trust;
+        private readonly IUserTrustService _trust;
         private readonly IGameHistoryStorage _storage;
 
+        /// <summary>
+        /// Gets the game history record associated with the current gamesession.
+        /// </summary>
+        /// <remarks>
+        /// Must be called from the context of a game session scene.
+        /// </remarks>
+        /// <returns></returns>
+        /// <exception cref="InvalidOperationException"></exception>
         public Guid GetCurrentGameHistoryId()
         {
             if (Guid.TryParse(_gameSession.GameSessionId, out var guid))
@@ -82,23 +98,41 @@ namespace Stormancer.Server.Plugins.GameHistory
                 throw new InvalidOperationException("Failed to get game history entry id.");
             }
         }
+
+        /// <summary>
+        /// Creates a game history record for the current game session.
+        /// </summary>
+        /// <remarks>
+        /// Must be called from the context of a game session scene.
+        /// </remarks>
+        /// <returns></returns>
+        /// <exception cref="InvalidOperationException"></exception>
         public async Task<GameHistoryRecord> CreateGameHistoryRecord(JsonDocument customData, DateTime startTimeUtc)
         {
             var guid = GetCurrentGameHistoryId();
 
-                var record = new GameHistoryRecord
-                {
-                    Id = guid,
-                    CustomData = customData,
-                    Template = _gameSession.Scene.Template,
-                    Settings = _gameSession.GetSettings().ToDictionary(),
-                    CreatedOn = startTimeUtc,
-                };
-                await _storage.AddHistoryRecordAsync(record);
-                return record;
-          
+            var record = new GameHistoryRecord
+            {
+                Id = guid,
+                CustomData = customData,
+                Template = _gameSession.Scene.Template,
+                Settings = System.Text.Json.JsonSerializer.SerializeToDocument(_gameSession.GetSettings().ToDictionary()),
+                CreatedOn = startTimeUtc,
+            };
+            await _storage.AddHistoryRecordAsync(record);
+            return record;
+
         }
 
+        /// <summary>
+        /// Updates the participants in the history record for the current game session.
+        /// </summary>
+        /// <remarks>
+        /// Must be called from the context of a game session scene.
+        /// </remarks>
+        /// <param name="participants"></param>
+        /// <returns></returns>
+        /// <exception cref="InvalidOperationException"></exception>
         public async Task UpdateParticipants(IEnumerable<GameParticipant> participants)
         {
             var gameId = GetCurrentGameHistoryId();
@@ -112,12 +146,19 @@ namespace Stormancer.Server.Plugins.GameHistory
             {
                 if (participant.Session.User != null)
                 {
-                    var userId = Guid.Parse(participant.Session.User.Id);
+                    Guid? userId = Guid.TryParse(participant.Session.User.Id, out var guid) ? guid : null;
                     var current = record.Participants.FirstOrDefault(record => record.UserRecordId == userId);
 
                     if (current == null)
                     {
-                        current = new UserGameHistoryRecord { GameHistoryRecordId = gameId, UserRecordId = userId, TrustLevel = await _trust.GetTrustLevel(participant.Session), CustomData = participant.CustomData };
+                        current = new UserGameHistoryRecord
+                        {
+                            GameHistoryRecordId = gameId,
+                            UserRecordId = userId,
+                            TrustLevel = await _trust.EvaluateTrustLevel(participant.Session, CancellationToken.None),
+                            CustomData = participant.CustomData,
+                            PlatformUserId = participant.Session.platformId.ToString()
+                        };
                         record.Participants.Add(current);
                     }
                     else
@@ -133,12 +174,21 @@ namespace Stormancer.Server.Plugins.GameHistory
 
         }
 
+        /// <summary>
+        /// Gets a game history record by its game session id.
+        /// </summary>
+        /// <param name="gameId"></param>
+        /// <returns></returns>
         public Task<GameHistoryRecord?> GetGameHistory(Guid gameId)
         {
             return _storage.GetGameHistoryAsync(gameId);
 
         }
 
+        /// <summary>
+        /// Gets the game history record of the current game session.
+        /// </summary>
+        /// <returns></returns>
         public Task<GameHistoryRecord?> GetCurrentGameHistoryRecord()
         {
             var gameId = GetCurrentGameHistoryId();
@@ -146,11 +196,11 @@ namespace Stormancer.Server.Plugins.GameHistory
 
         }
 
-        public Task<IEnumerable<GameHistoryRecord>> GetPlayerHistoryAsync(string playerId, int skip, int count)
-        {
-            return _storage.GetLatestHistoryRecordAsync(Guid.Parse(playerId), skip, count);
-        }
-
+        /// <summary>
+        /// Updates the game history record.
+        /// </summary>
+        /// <param name="historyRecord"></param>
+        /// <returns></returns>
         public Task UpdateGameHistoryRecordAsync(GameHistoryRecord historyRecord)
         {
             return _storage.UpdateGameHistoryRecordAsync(historyRecord);

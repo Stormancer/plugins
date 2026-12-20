@@ -20,6 +20,9 @@ Changed
 *******
 - Use msgpack for serialization between client & server.
 - Updated to dotnet 11.
+Fixed
+*****
+- Fixed a NullReferenceException when a profile is asked for a non-existing user in the ProfilesAdminController
 
 4.1.2.4
 ----------

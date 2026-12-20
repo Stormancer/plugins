@@ -52,6 +52,13 @@ namespace Stormancer.Server.Plugins.GameSession.Admin
             });
         }
 
+        /// <summary>
+        /// Manually requests an dedicated server agent connected to this application to pull the specified image.
+        /// </summary>
+        /// <param name="agentId"></param>
+        /// <param name="args"></param>
+        /// <param name="cancellationToken"></param>
+        /// <returns></returns>
         [HttpPost]
         [Route("agents/{agentId}/images/pull")]
         public async Task<IActionResult> PullImage(string agentId, [FromBody] DownloadImageArguments args, CancellationToken cancellationToken)

@@ -3,71 +3,50 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Stormancer.GameServers.Agent;
 
-DockerAgentConfigurationOptions? options = null;
+var builder = WebApplication.CreateBuilder();
 
-var builder = Host.CreateDefaultBuilder();
-IHost host = builder
-    .ConfigureHostConfiguration((configBuilder)=>
-    {
-        configBuilder.Sources.Clear();
-        configBuilder.AddJsonFile(Path.Combine(Environment.CurrentDirectory,"appsettings.json"), optional: false, reloadOnChange: true)
-        .AddEnvironmentVariables(prefix:"STRM_GS_AGENT_")
+//Configuration
+builder.Configuration.Sources.Clear();
+builder.Configuration.AddJsonFile(Path.Combine(Environment.CurrentDirectory, "appsettings.json"), optional: false, reloadOnChange: true)
+        .AddJsonFile(Path.Combine(Environment.CurrentDirectory, $"appsettings.{builder.Environment.EnvironmentName}.json"), optional: true, reloadOnChange: true)
+        .AddEnvironmentVariables(prefix: "STRM_GS_AGENT_")
         .AddCommandLine(args);
-        
-    })
-    .ConfigureAppConfiguration((hostingContext,configBuilder)=>
-    {
-        var env = hostingContext.HostingEnvironment;
-        configBuilder
-              .AddJsonFile(Path.Combine(Environment.CurrentDirectory, $"appsettings.{env.EnvironmentName}.json"), optional: true, reloadOnChange: true);
 
-        options = configBuilder.Build().GetSection(DockerAgentConfigurationOptions.Section).Get<DockerAgentConfigurationOptions>();
-    })
-    .ConfigureServices(services =>
-    {
-        services.AddHostedService<Worker>();
-        services.AddSingleton<Messager>();
-        services.AddSingleton<DockerService>();
-        services.AddSingleton<PortsManager>();
-        services.AddSingleton<AgentController>();
-        services.AddSingleton<ClientsManager>();
-        services.AddAuthentication("Bearer").AddJwtBearer(jwtOptions => 
-        {
-            jwtOptions.Audience = options.Audience;
-            jwtOptions.Authority = options.Authority;
-        });
-        services.AddAuthorization();
-        services.AddLogging();
-        
-    })
-    .ConfigureWebHostDefaults(webBuilder=>
-    {
-      
-        webBuilder.Configure(app =>
-        {
-            app.UseRouting();
-            
-            app.UseAuthentication();
-            app.UseAuthorization();
+builder.Services.AddHostedService<Worker>();
+builder.Services.AddSingleton<Messager>();
+builder.Services.AddSingleton<DockerService>();
+builder.Services.AddSingleton<PortsManager>();
+builder.Services.AddSingleton<AgentController>();
+builder.Services.AddSingleton<ClientsManager>();
+builder.Services.AddAuthorization();
+builder.Services.AddLogging();
 
-            app.UseEndpoints(endpoints => {
+builder.Services.AddOptions<DockerAgentConfigurationOptions>()
+    .Bind(builder.Configuration.GetSection(DockerAgentConfigurationOptions.ConfigurationSectionName))
+    .ValidateDataAnnotations();
 
-                AdminApi.Map(endpoints);
-                endpoints.MapGet("/", () =>
-                {
-                    return Results.Ok();
-                });
-            });
-        });
-        webBuilder.UseKestrel(kestrel => {
+builder.WebHost.UseKestrel((ctx,kestrel) => 
+{
+    var options = ctx.Configuration.GetRequiredSection(DockerAgentConfigurationOptions.ConfigurationSectionName).Get<DockerAgentConfigurationOptions>();
+    kestrel.ListenAnyIP(options?.HttpPort ?? 30001);
+});
 
-            
-            kestrel.ListenAnyIP(options?.HttpPort??30001);
-            });
-    })
-    
-    .Build();
+var app = builder.Build();
 
-await host.RunAsync();
+app.UseRouting();
+
+//Disable web Apis used to control the agent.
+//app.UseAuthentication();
+//app.UseAuthorization();
+
+//AdminApi.Map(app);
+app.MapGet("/", () =>
+{
+    return Results.Ok();
+});
+
+await app.RunAsync();

@@ -33,55 +33,32 @@ namespace Stormancer.Server.Plugins.GameHistory
             this._dbContextAccessor = dbContextAccessor;
         }
 
-
+        /// <summary>
+        /// Search through the game histories using ODATA.
+        /// </summary>
+        /// <param name="options"></param>
+        /// <returns></returns>
         [HttpGet("search")]
-        public async Task<ActionResult<IEnumerable<GameHistoryItem>>> Get(ODataQueryOptions<GameHistoryRecord> options)
+        public async Task<ActionResult<IEnumerable<GameHistoryRecord>>> Get(ODataQueryOptions<GameHistoryRecord> options)
         {
             var dbContext = await _dbContextAccessor.GetDbContextAsync();
 
+            
             var result = (IQueryable<GameHistoryRecord>)(options.ApplyTo(dbContext.Set<GameHistoryRecord>().Include(r => r.Participants)));
-            return Ok((await result.ToListAsync()).Select(r => new GameHistoryItem
-            {
-                Participants = r.Participants.Select(p => new GameHistoryParticipant { CustomData = p.CustomData.RootElement, TrustLevel = p.TrustLevel, UserId = p.UserRecordId }),
-                CompletedOn = r.CompletedOn,
-                CustomData = r.CustomData.RootElement,
-                CreatedOn = r.CreatedOn,
-                Id = r.Id
-            }));
+            return Ok((await result.ToListAsync()));
         }
 
+        /// <summary>
+        /// Gets a game history record.
+        /// </summary>
+        /// <param name="id"></param>
+        /// <returns></returns>
         [HttpGet("{id}")]
-        public async Task<ActionResult<GameHistoryItem>> Details(Guid id)
+        public async Task<ActionResult<GameHistoryRecord>> Details(Guid id)
         {
             var dbContext = await _dbContextAccessor.GetDbContextAsync();
-            var r = await dbContext.Set<GameHistoryRecord>().FindAsync(id);
-            return Ok(new GameHistoryItem
-            {
-                Participants = r.Participants.Select(p => new GameHistoryParticipant { CustomData = p.CustomData.RootElement, TrustLevel = p.TrustLevel, UserId = p.UserRecordId }),
-                CompletedOn = r.CompletedOn,
-                CustomData = r.CustomData.RootElement,
-                CreatedOn = r.CreatedOn,
-                Id = r.Id
-            });
+            var r = await dbContext.Set<GameHistoryRecord>().Include(r => r.Participants).FirstOrDefaultAsync(r => r.Id == id);
+            return Ok(r);
         }
     }
-
-    public class GameHistoryParticipant
-    {
-        public required Guid UserId { get; init; }
-        public required TrustLevel TrustLevel { get; init; }
-        public required JsonElement CustomData { get; init; }
-    }
-
-    public class GameHistoryItem
-    {
-        public required IEnumerable<GameHistoryParticipant> Participants { get; init; }
-        public required DateTime? CompletedOn { get; init; }
-
-        public required JsonElement CustomData { get; init; }
-        public required DateTime CreatedOn { get; init; }
-        public required Guid Id { get; init; }
-    }
-
-
 }

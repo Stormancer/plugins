@@ -29,6 +29,7 @@ Fixed
 - Do not dispose the DockerService when we lose connection to Stormancer
 - Correctly tracks container shutdown with newer versions of Docker
 - Fixed a serialization issue that prevented ContainerStatusUpdate from being processed by backend apps.
+- Fixed an issue that would prevent connecting to several applications.
 
 0.5.1.2
 ----------

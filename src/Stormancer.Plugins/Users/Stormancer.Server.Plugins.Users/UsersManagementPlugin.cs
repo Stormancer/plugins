@@ -32,6 +32,7 @@ using Stormancer.Server.Plugins.Configuration;
 using Stormancer.Server.Plugins.ServiceLocator;
 using Stormancer.Server.Plugins.Users.Analytics;
 using Stormancer.Server.Plugins.Users.OAuth;
+using Stormancer.Server.Plugins.Users.Trust;
 using Stormancer.Server.Plugins.Users.Web;
 using Stormancer.Server.Plugins.Utilities;
 using Stormancer.Server.Secrets;
@@ -117,7 +118,7 @@ namespace Stormancer.Server.Plugins.Users
             {
                 var env = scene.DependencyResolver.Resolve<Components.IEnvironment>();
                 var appInfos = env.GetApplicationInfos().Result;
-                scene.TemplateMetadata["accountId"]=appInfos.AccountId;
+                scene.TemplateMetadata["accountId"] = appInfos.AccountId;
                 scene.TemplateMetadata["appId"] = appInfos.ApplicationName;
                 //var index = scene.DependencyResolver.Resolve<UserSessionCache>();
                 //scene.Connected.Add(index.OnConnected, 1000);
@@ -163,7 +164,7 @@ namespace Stormancer.Server.Plugins.Users
                 b.Register(dr => new UserSessionImpl(dr.Resolve<UserSessionProxy>(), dr.Resolve<IClusterSerializer>(), dr.Resolve<ISerializer>(), dr.Resolve<ISceneHost>())).As<IUserSessions>().InstancePerRequest();
             }
 
-           
+
         }
 
         private void HostStarted(IHost host)
@@ -230,6 +231,7 @@ namespace Stormancer.Server.Plugins.Users
                 dr.Resolve<IAnalyticsService>())
             ).As<IUserSessionEventHandler>();
 
+            b.Register(dr => new UserTrustService(dr.Resolve<IUserSessions>(), dr.Resolve<Lazy<IEnumerable<IUserTrustProvider>>>(), dr.Resolve<ILogger>())).As<IUserTrustService>().InstancePerRequest();
             b.Register(dr => new KeysMaintenanceWorker(dr.Resolve<ConfigurationMonitor<OAuthConfigurationSection>>(), dr.Resolve<JWKManager>(), dr.Resolve<ILogger>())).SingleInstance();
             b.Register(dr => new JWKManager(dr.Resolve<ConfigurationMonitor<OAuthConfigurationSection>>(), dr.Resolve<ISecretsStore>())).SingleInstance();
         }

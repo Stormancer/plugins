@@ -37,6 +37,7 @@ using Stormancer.Server.Plugins.GameSession.ServerPool;
 using Stormancer.Server.Plugins.GameSession.ServerProviders;
 using Stormancer.Server.Plugins.ServiceLocator;
 using Stormancer.Server.Plugins.Users;
+using Stormancer.Server.Plugins.Users.Trust;
 using Stormancer.Server.Secrets;
 using System;
 using System.Buffers;
@@ -123,6 +124,7 @@ namespace Stormancer.Server.Plugins.GameSession
                 builder.Register<CandidatesHostSelectionPolicy>().As<IHostSelectionPolicy>();
                 builder.Register<ServerHostSelectionPolicy>().As<IHostSelectionPolicy>();
                 builder.Register<AnyHostSelectionPolicy>().As<IHostSelectionPolicy>();
+                builder.Register(dr => new DedicatedServerTrustProvider()).As<IUserTrustProvider>().SingleInstance();
 
             };
 

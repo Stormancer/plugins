@@ -1,4 +1,5 @@
-﻿using Stormancer.Networking;
+﻿using Microsoft.Extensions.Options;
+using Stormancer.Networking;
 using Stormancer.Plugins;
 using Stormancer.Server.Plugins.GameSession.ServerProviders;
 using System;
@@ -15,13 +16,13 @@ namespace Stormancer.GameServers.Agent
 {
     internal class GameServerAgentPlugin : IClientPlugin
     {
-        private readonly DockerAgentConfigurationOptions _options;
+        private readonly IOptionsMonitor<DockerAgentConfigurationOptions> _options;
         private readonly AgentController _controller;
         private readonly DockerService _docker;
         private readonly ClientsManager _clientsManager;
         private readonly ILogger<Worker> _logger;
 
-        public GameServerAgentPlugin(DockerAgentConfigurationOptions options, AgentController controller, DockerService docker, ClientsManager clientsManager,ILogger<Worker> logger)
+        public GameServerAgentPlugin(IOptionsMonitor<DockerAgentConfigurationOptions> options, AgentController controller, DockerService docker, ClientsManager clientsManager,ILogger<Worker> logger)
         {
             _options = options;
             _controller = controller;
@@ -44,9 +45,9 @@ namespace Stormancer.GameServers.Agent
             };
             ctx.ClientDisconnecting += (client) =>
             {
-                AgentApi? api = client.DependencyResolver.Resolve<AgentApi>();
-
-                _clientsManager.RemoveClient(api.Id);
+                AgentApi api = client.DependencyResolver.Resolve<AgentApi>();
+              
+                _ = _clientsManager.RemoveClient(api.Id);
             };
 
             ctx.SceneCreated += (Scene scene) =>

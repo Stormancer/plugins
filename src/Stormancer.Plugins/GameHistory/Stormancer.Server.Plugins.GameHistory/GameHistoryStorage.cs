@@ -5,6 +5,7 @@ using Stormancer.Server.Plugins.Users;
 using Stormancer.Server.Plugins.Users.Trust;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
@@ -16,12 +17,24 @@ namespace Stormancer.Server.Plugins.GameHistory
     /// <summary>
     /// Join entity between <see cref="GameHistoryRecord"/> and <see cref="UserRecord"/>.
     /// </summary>
+    [PrimaryKey(nameof(Id))]
+    [Index(nameof(UserRecordId),nameof(GameHistoryRecordId))]
     public class UserGameHistoryRecord
     {
         /// <summary>
+        /// Id of the document.
+        /// </summary>
+        public  Guid Id { get; set; }
+        /// <summary>
         /// Gets or sets the id of the user associated with the relation.
         /// </summary>
-        public required Guid UserRecordId { get; set; }
+        public required Guid? UserRecordId { get; set; }
+
+        /// <summary>
+        /// User record.
+        /// </summary>
+        [ForeignKey(nameof(UserRecordId))]
+        public UserRecord? User { get; set; }
 
         /// <summary>
         /// Gets or sets the id of the game associated with the relation.
@@ -38,6 +51,11 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// Gets or sets the type of trust relationship the user has with the game session:
         /// </summary>
         public required TrustLevel TrustLevel { get; set; }
+
+        /// <summary>
+        /// The main user identity.
+        /// </summary>
+        public required string PlatformUserId { get; set; }
     }
 
     /// <summary>
@@ -59,7 +77,8 @@ namespace Stormancer.Server.Plugins.GameHistory
         /// <summary>
         /// Settings of the game session.
         /// </summary>
-        public Dictionary<string, string> Settings { get; set; } = new Dictionary<string, string>();
+        [Column(TypeName = "jsonb")]
+        public required JsonDocument Settings { get; set; }
 
         /// <summary>
         /// Gets or sets the participants to the game.
@@ -103,9 +122,27 @@ namespace Stormancer.Server.Plugins.GameHistory
         Task AddHistoryRecordAsync(GameHistoryRecord record);
 
 
+        /// <summary>
+        /// Returns the most recent history records a player participated in.
+        /// </summary>
+        /// <param name="participantId"></param>
+        /// <param name="skip"></param>
+        /// <param name="limit"></param>
+        /// <returns></returns>
         Task<IEnumerable<GameHistoryRecord>> GetLatestHistoryRecordAsync(Guid participantId, int skip = 0, int limit = 20);
+
+        /// <summary>
+        /// Gets a game history record by the game session id.
+        /// </summary>
+        /// <param name="gameId"></param>
+        /// <returns></returns>
         Task<GameHistoryRecord?> GetGameHistoryAsync(Guid gameId);
 
+        /// <summary>
+        /// Updates a game history record.
+        /// </summary>
+        /// <param name="historyRecord"></param>
+        /// <returns></returns>
         Task UpdateGameHistoryRecordAsync(GameHistoryRecord historyRecord);
     }
 

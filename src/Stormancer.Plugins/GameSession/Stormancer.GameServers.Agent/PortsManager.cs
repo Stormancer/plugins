@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Microsoft.Extensions.Options;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -8,13 +9,11 @@ namespace Stormancer.GameServers.Agent
 {
     internal class PortsManager
     {
-        private readonly DockerAgentConfigurationOptions _options;
+        private readonly IOptionsMonitor<DockerAgentConfigurationOptions>  _options;
 
-        public PortsManager(IConfiguration configuration)
+        public PortsManager(IOptionsMonitor<DockerAgentConfigurationOptions> configuration)
         {
-
-            _options = new DockerAgentConfigurationOptions();
-            configuration.Bind(DockerAgentConfigurationOptions.Section, _options);
+            _options = configuration;
         }
 
         private HashSet<ushort> _acquiredPorts = new HashSet<ushort>();
@@ -37,7 +36,7 @@ namespace Stormancer.GameServers.Agent
                 }
                 else
                 {
-                    for (port = (ushort)_options.MinPort; port <= _options.MaxPort; port++)
+                    for (port = (ushort)_options.CurrentValue.MinPort; port <= _options.CurrentValue.MaxPort; port++)
                     {
                         if (!_acquiredPorts.Contains(port))
                         {
@@ -59,6 +58,9 @@ namespace Stormancer.GameServers.Agent
         }
     }
 
+    /// <summary>
+    /// Represents a port reservation associated with a container.
+    /// </summary>
     public class PortReservation : IDisposable
     {
 
@@ -70,7 +72,14 @@ namespace Stormancer.GameServers.Agent
             _portsManager = portsManager;
 
         }
+        /// <summary>
+        /// Reservered port.
+        /// </summary>
         public ushort Port { get; }
+
+        /// <summary>
+        /// Cancels the port reservation.
+        /// </summary>
         public void Dispose()
         {
             _portsManager.ReleasePort(Port);

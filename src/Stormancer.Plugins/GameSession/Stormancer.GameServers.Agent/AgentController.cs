@@ -65,7 +65,7 @@ namespace Stormancer.GameServers.Agent
             {
                 return new ContainerDescription
                 {
-                    AgentId = UserApi.UserId,
+                    AgentId = _docker.AgentId,
                     ContainerId = container.DockerContainerId,
                     Name = container.Name,
                     CpuQuota = container.CpuQuota,
@@ -85,7 +85,6 @@ namespace Stormancer.GameServers.Agent
                 agentId,
                 args.Image,
                 args.name,
-                UserApi.UserId,
                 new Dictionary<string, string>(),
                 args.EnvironmentVariables,
                 args.memoryLimit,
@@ -139,7 +138,7 @@ namespace Stormancer.GameServers.Agent
 
         internal async IAsyncEnumerable<GetContainerStatsResponse> GetContainerStats(int agentId, GetContainerStatsParameters args, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            await foreach (var item in _docker.GetContainerStatsAsync(agentId, args.ContainerId, args.Stream, args.OneShot, cancellationToken))
+            await foreach (var item in _docker.GetContainerStatsAsync(agentId, args.ContainerId, args.Stream, cancellationToken))
             {
                 yield return new GetContainerStatsResponse();
             }

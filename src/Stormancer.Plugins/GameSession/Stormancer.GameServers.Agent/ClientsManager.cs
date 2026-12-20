@@ -62,7 +62,7 @@ namespace Stormancer.GameServers.Agent
                 AgentClient? old;
                 lock (_syncRoot)
                 {
-                    old = _clients.Values.FirstOrDefault(x=>x.Configuration.ApplicationUid == applicationConfiguration.ApplicationUid);
+                    old = _clients.Values.FirstOrDefault(x=>x.Configuration == applicationConfiguration);
                    
                     i = _nextClientId++;
                     client = ClientFactory.GetClient(i);
@@ -75,7 +75,7 @@ namespace Stormancer.GameServers.Agent
                 }
 
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, StoppingToken);
-                await client.DependencyResolver.Resolve<AgentApi>().StartAgent(i, applicationConfiguration.UserId ?? Guid.NewGuid().ToString(), applicationConfiguration, cts.Token);
+                await client.DependencyResolver.Resolve<AgentApi>().StartAgent(i, Guid.NewGuid().ToString(), applicationConfiguration, cts.Token);
 
 
 
@@ -105,7 +105,7 @@ namespace Stormancer.GameServers.Agent
             {
                 found.Client.Disconnect();
                 await found.Client.DisposeAsync();
-                RemoveClient(found.Index);
+                _ = RemoveClient(found.Index);
             }
         }
 

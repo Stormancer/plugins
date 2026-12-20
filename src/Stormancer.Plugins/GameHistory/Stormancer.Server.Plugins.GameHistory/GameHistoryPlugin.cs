@@ -41,13 +41,26 @@ namespace Stormancer.Server.Plugins.GameHistory
             ctx.ConfigureHostDependencies((IDependencyBuilder builder) =>
             {
                 builder.Register(static r => new GameHistoryUpdateController(r.Resolve<GameHistoryService>(), r.Resolve<IUserSessions>(), r.Resolve<IGameSessionService>())).InstancePerRequest();
-                builder.Register(static r => new GameHistoryService(r.Resolve<IGameSessionService>(), r.Resolve<ITrustService>(), r.Resolve<GameHistoryStorage>())).As<IGameHistoryStorage>().InstancePerRequest();
-                builder.Register(static r => new GameHistoryStorage(r.Resolve<DbContextAccessor>()));
+                builder.Register(static r => new GameHistoryService(r.Resolve<IGameSessionService>(), r.Resolve<IUserTrustService>(), r.Resolve<IGameHistoryStorage>())).InstancePerRequest();
+                builder.Register(static r => new GameHistoryStorage(r.Resolve<DbContextAccessor>())).As<IGameHistoryStorage>();
                 builder.Register(static r => new GameHistoryGameSessionEventHandler(r.Resolve<GameHistoryService>(), r.Resolve<DbContextAccessor>(), r.Resolve<ISceneHost>(), r.Resolve<ILogger>())).As<IGameSessionEventHandler>().InstancePerRequest();
                 builder.Register(static r => new GameHistoryDbModelBuilder()).As<IDbModelBuilder>();
                 builder.Register(static r => new AdminWebApiConfig()).As<IAdminWebApiConfig>().SingleInstance();
                 builder.Register(static r => new GameHistoryAdminController(r.Resolve<DbContextAccessor>())).InstancePerRequest();
             });
+
+            ctx.SceneCreated += (ISceneHost scene) =>
+            {
+                if (scene.TemplateMetadata.ContainsKey(GameSessionConstants.METADATA_KEY))
+                {
+                    scene.TemplateMetadata.Add(GameHistoryConstants.GAMESESSION_HISTORY_METADATA, Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "1.0.0.0");
+                }
+
+                if (scene.TemplateMetadata.ContainsKey(GameHistoryConstants.GAMESESSION_HISTORY_METADATA))
+                {
+                    scene.AddController<GameHistoryUpdateController>();
+                }
+            };
 
             ctx.SceneCreated += (ISceneHost scene) =>
             {

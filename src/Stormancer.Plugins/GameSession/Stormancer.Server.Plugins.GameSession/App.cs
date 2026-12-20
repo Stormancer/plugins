@@ -22,8 +22,15 @@
 
 namespace Stormancer.Server.Plugins.GameSession
 {
+    /// <summary>
+    /// Plugin entry point.
+    /// </summary>
     public class App
     {
+        /// <summary>
+        /// Adds the plugin to the application.
+        /// </summary>
+        /// <param name="builder"></param>
         public void Run(IAppBuilder builder)
         {
             builder.AddPlugin(new GameSessionPlugin());
